@@ -6,7 +6,8 @@ import type { WidgetProps } from '../types';
 import { DeckGrid } from './DeckGrid';
 import { innerGridForSize, fitToGrid, resolveViewSlots, padSlots, emptyDeck } from './deckLayout';
 import { useDeckInstance } from './useDeckInstance';
-import { executeDeckAction, hasDirectLaunchApp, isPrivilegedDeckAction } from './deckExecutor';
+import { containsMonitorsOff, executeDeckAction, hasDirectLaunchApp, isPrivilegedDeckAction } from './deckExecutor';
+import { useMonitorsOff } from '../monitors-off/useMonitorsOff';
 import { ensureListedAppIds } from '../common/listedApps';
 import { useDeckLiveState } from './useDeckState';
 import { toggleBranchSlot, withPageIndicatorDisplay } from './deckIcons';
@@ -22,12 +23,15 @@ import styles from './DeckGrid.module.scss';
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
-export function DeckWidget({ widget, deviceId, selectedSlot, onSelectSlot, editView, onEditViewChange }: WidgetProps) {
+export function DeckWidget({ widget, deviceId, surface, editorPreview, selectedSlot, onSelectSlot, editView, onEditViewChange }: WidgetProps) {
   const { t } = useTranslation();
   const preview = usePanelPreview();
   const restricted = usePanelRestricted();
   const { cols, rows, count } = innerGridForSize(widget.size);
   const editing = typeof onSelectSlot === 'function';
+  const single = count === 1;
+  const power = useMonitorsOff({ surface, deviceId, editorPreview: editing || editorPreview });
+  const [powerKey, setPowerKey] = useState<string>();
   const instanceId = preview ? null : `widget:${widget.id}`;
   const instance = useDeckInstance(instanceId, 'widget', { cols, rows }, false);
   const preset = instance.preset;
@@ -36,7 +40,7 @@ export function DeckWidget({ widget, deviceId, selectedSlot, onSelectSlot, editV
   // Recent Apps has no per-key content to fit/edit - every key is the live
   // ring, rendered by RecentAppsGrid instead of the fitToGrid/DndContext path
   // below. Hooks stay unconditional; only the render branches on mode.
-  const showRecentApps = !preview && instance.instance?.mode === 'recentApps';
+  const showRecentApps = !single && !preview && instance.instance?.mode === 'recentApps';
   const recentApps = useRecentApps(showRecentApps);
   // This widget's own display order (stableRecentAppsOrder): a focus change
   // only reorders when the focused app is not on the page being shown, so
@@ -76,8 +80,11 @@ export function DeckWidget({ widget, deviceId, selectedSlot, onSelectSlot, editV
 
   const controlled = editing && !!editView && !!onEditViewChange;
   const maxPage = Math.max(0, (deck?.pages.length ?? 1) - 1);
-  const page = clamp(controlled ? editView!.page : internalPage, 0, maxPage);
-  const folderPath = controlled ? editView!.folderPath : internalFolder;
+  const page = single ? 0 : clamp(controlled ? editView!.page : internalPage, 0, maxPage);
+  const folderPath = single ? [] : controlled ? editView!.folderPath : internalFolder;
+  useEffect(() => {
+    if (single) { setInternalPage(0); setInternalFolder([]); }
+  }, [single]);
   const setFolderPath = (fp: number[]) => (controlled ? onEditViewChange!({ page, folderPath: fp }) : setInternalFolder(fp));
   // Page nav resets folderPath to root (page and folder are orthogonal, but a
   // folder path from one page rarely resolves on another).
@@ -147,6 +154,14 @@ export function DeckWidget({ widget, deviceId, selectedSlot, onSelectSlot, editV
     if (slot.folder) { setFolderPath([...folderPath, i]); return; }
     const a = slot.action;
     if (!a) return;
+    if (a.type === 'monitorsOff') {
+      if (power.enabled && !preview && !restricted && !editorPreview && power.status !== 'pending' && Object.keys(a).length === 1) {
+        setPowerKey(keyFor(i));
+        power.turnOff();
+      }
+      return;
+    }
+    if (containsMonitorsOff(a)) return;
     if (a.type === 'toggle') {
       const key = keyFor(i);
       const target = !toggleOn(a, key);
@@ -174,14 +189,20 @@ export function DeckWidget({ widget, deviceId, selectedSlot, onSelectSlot, editV
     target.swapSlots(page, folderPath, from, to);
   };
 
+  const monitorKey = (i: number) => ({
+    disabled: !editing && (!power.enabled || power.status === 'pending'),
+    status: powerKey === keyFor(i) ? power.status : 'ready' as const,
+  });
+
   const grid = (
     <DeckGrid
       slots={displaySlots}
       cols={gridCols}
       rows={gridRows}
       selectable={editing}
-      dragEnabled={editing}
-      selectedIndex={selectedSlot}
+      dragEnabled={editing && !single}
+      selectedIndex={single ? 0 : selectedSlot}
+      monitorKey={monitorKey}
       onCell={onCell}
     />
   );

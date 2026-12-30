@@ -8,6 +8,7 @@ export const snakeApp: AppManifest = {
     type: 'snake',
     i18nKey: 'panel.widget.snake',
     icon: Worm,
+    y70Compact: true,
     sizes: ['2x2', '4x2'],
     defaultSize: '2x2',
     supportsImmersive: { portrait: true, landscape: false },

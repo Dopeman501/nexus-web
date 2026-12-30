@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Lock, Plus, SatelliteDish } from 'lucide-react';
 import {
   DndContext, DragOverlay, MeasuringStrategy, PointerSensor, type PointerSensorOptions,
@@ -33,7 +33,7 @@ import { useWidgetPlaylistRotation } from './engine/useWidgetPlaylistRotation';
 import { useMachineName } from './engine/useMachineName';
 import { useEdgeAdvance } from './engine/useEdgeAdvance';
 import { usePageSync } from './engine/usePageSync';
-import { resolveHomePage } from './engine/homePage';
+import { useImmersiveRecovery, type ImmersiveTarget } from './engine/useImmersiveRecovery';
 import { useBackgroundHomeGesture } from './engine/useBackgroundHomeGesture';
 import { useConnectionIntro } from './engine/useConnectionIntro';
 import { useHomeIntro } from './engine/useHomeIntro';
@@ -99,7 +99,7 @@ import { useDashboardGaugeGradient } from './engine/useDashboardGaugeGradient';
 import { savePreferences } from '../api/profiles';
 import { ErrorBoundary } from '../components/common/ErrorBoundary/ErrorBoundary';
 import { ConfirmModal } from '../components/common/ConfirmModal/ConfirmModal';
-import { useMultiplex, useTopic } from '../hooks/useMultiplexSocket';
+import { useMultiplex, useTopic, useTopicCallback } from '../hooks/useMultiplexSocket';
 import { useRestrictedMode } from '../hooks/useRestrictedMode';
 import { restrictedAllowsWidget } from './engine/restrictedMode';
 import { PanelRestrictedProvider } from './engine/PanelRestrictedContext';
@@ -289,6 +289,7 @@ export interface PanelLayoutState {
   // phase (the embedded dashboard, the device-page simulator); only the
   // kiosk's usePanelLayout reports it.
   hydrated?: boolean;
+  acceptedSource?: PanelLayout;
   setLayout: (next: PanelLayout) => void;
 }
 
@@ -363,6 +364,9 @@ export default function PanelApp({ deviceId }: { deviceId: string }) {
     wasConnected.current = connected;
   }, [connected, refetch]);
   useAppsChangedSync(refetch);
+  // A profile switch can replace the Y70 layout without a panel/device
+  // broadcast. The record reader supersedes in-flight pre-switch reads.
+  useTopicCallback('prefs', resolved.glassSurface === 'y70', refetch);
 
   // Only a host-launched kiosk on a display-bound record knows its real window, so it reports that for the editor preview.
   const kioskViewportRef = useRef<{ cssWidth: number; cssHeight: number; dpr: number } | null>(null);
@@ -719,7 +723,8 @@ export function PanelContent({
   const { t } = useTranslation();
   const { machineName, onMachineNameCommit } = useMachineName(kioskBehavior, surface, serviceStatus.ping?.machineName);
   const lastCatalogSignalRef = useRef(openCatalogSignal);
-  const [immersiveWidgetId, setImmersiveWidgetId] = useState<string | null>(null);
+  const [immersiveTarget, setImmersiveTarget] = useState<ImmersiveTarget | null>(null);
+  const immersiveWidgetId = immersiveTarget?.id ?? null;
   // Bumped on each immersive open so the overlay's React key changes between
   // sessions for the same widget, clearing stale state that blocks re-entry.
   const [immersiveOpenCounter, setImmersiveOpenCounter] = useState(0);
@@ -740,16 +745,26 @@ export function PanelContent({
   // True from the close tap until the overlay unmounts, so a see-through view
   // gives the dashboard back as it starts sliding away.
   const [immersiveClosing, setImmersiveClosing] = useState(false);
-  const enterImmersive = useCallback((widgetId: string) => {
+  const enterImmersive = useCallback(({ id, type }: PanelWidget, onLoad = false) => {
     setImmersiveOpenCounter(n => n + 1);
-    setImmersiveOpenedOnLoad(false);
+    setImmersiveOpenedOnLoad(onLoad);
     setImmersiveClosing(false);
-    setImmersiveWidgetId(widgetId);
-  }, []);
-  const handleImmersiveExitStart = useCallback(() => setImmersiveClosing(true), []);
+    setImmersiveTarget({ id, type, deviceId });
+  }, [deviceId]);
+  // Each open has its own object identity, even when it reuses the same ID.
+  // Late callbacks from a retired overlay must leave the new session alone.
+  const currentImmersive = useRef<ImmersiveTarget | null>(null);
+  useLayoutEffect(() => {
+    currentImmersive.current = immersiveTarget;
+    return () => { currentImmersive.current = null; };
+  }, [immersiveTarget]);
+  const handleImmersiveExitStart = useCallback(() => {
+    if (currentImmersive.current === immersiveTarget) setImmersiveClosing(true);
+  }, [immersiveTarget]);
   const handleImmersiveExit = useCallback(() => {
     setImmersiveClosing(false);
-    setImmersiveWidgetId(null);
+    setImmersiveOpenedOnLoad(false);
+    setImmersiveTarget(null);
   }, []);
   const { resizeMotionWidgetId, beginResizeMotion } = useWidgetResizeMotion(
     rootRef,
@@ -1378,7 +1393,7 @@ export function PanelContent({
   // strategy and project widgets via React state below.
   const projectedLayoutStrategy = useMemo<SortingStrategy>(() => () => null, []);
   const restrictedPageIds = useMemo(() => (restricted ? allFiltered.map(p => p.id) : undefined), [restricted, allFiltered]);
-  const { activePageIndex, setActivePageIndex, activePageIndexRef, pageCountRef, handlePageChange } = usePageSync({
+  const { activePageIndex, setActivePageIndex, activePageIndexRef, pageCountRef, handlePageChange, goHome } = usePageSync({
     // `loaded` flips a render before the stored layout replaces the seed; the
     // boot must read the stored page or the kiosk's first-page reset never runs.
     loaded: loaded && hydrated !== false,
@@ -1393,6 +1408,12 @@ export function PanelContent({
   });
   // Frozen snapshot of the dragged cell's pixel size + runtime CSS vars at
   // drag start. Captured once in onDragStart and reused every overlay render
+  useImmersiveRecovery({
+    enabled: glassSurface === 'y70' && (kioskBehavior || simulator),
+    ready: loaded && hydrated !== false && !recordState.missing,
+    deviceId, target: immersiveTarget, layout, stored: layoutState.acceptedSource,
+    exit: handleImmersiveExit, goHome, refetch: recordState.refetch,
+  });
   // so the clone never re-measures mid-drag (which would pick up
   // post-pager-translate / post-resize values and jitter the clone scale).
   type DragSnapshot = {
@@ -1435,11 +1456,7 @@ export function PanelContent({
       landscape: isLandscape,
       deviceTouch,
     });
-    if (target) {
-      setImmersiveOpenCounter(n => n + 1);
-      setImmersiveOpenedOnLoad(true);
-      setImmersiveWidgetId(target.id);
-    }
+    if (target) enterImmersive(target, true);
   }
   const setImmersiveOnLoad = useCallback((widgetId: string, on: boolean) => {
     setLayout(setImmersiveOnLoadWidgetId(paginatedLayout, on ? widgetId : null));
@@ -1500,7 +1517,7 @@ export function PanelContent({
     if (!surfaceSupportsTouch(surface, deviceTouch)) return null;
     const orientationKey = isLandscape ? 'landscape' : 'portrait';
     if (!def.meta.supportsImmersive[orientationKey]) return null;
-    return () => enterImmersive(w.id);
+    return () => enterImmersive(w);
   }, [deviceTouch, embedded, enterImmersive, genericOnePage, isLandscape, onSectionNavigate, onSimulatorWidgetClicked, restricted, simulator, surface]);
   const onCellTap = useCallback((w: PanelWidget) => { cellTapAction(w)?.(); }, [cellTapAction]);
   // macOS delivers touchscreen contacts as mouse pointers (see
@@ -1617,7 +1634,8 @@ export function PanelContent({
   const handleImmersiveClose = useCallback(() => {
     if (!immersiveOpenedOnLoad) completeImmersive();
     handleImmersiveExit();
-  }, [completeImmersive, handleImmersiveExit, immersiveOpenedOnLoad]);
+    if (currentImmersive.current !== immersiveTarget) return;
+  }, [completeImmersive, handleImmersiveExit, immersiveOpenedOnLoad, immersiveTarget]);
   const connectionIntroLabel = (() => {
     const label = t('panel.connectedTo');
     return label === 'panel.connectedTo' ? 'Connected to' : label;
@@ -1676,11 +1694,7 @@ export function PanelContent({
       && !touch.ctxMenu && !freeformActive && !connectionIntroBlocked && !connectionIntroHost,
     rootRef,
     resetKey: JSON.stringify([deviceId, activePageIndex, layout.homePageId, allFiltered.map(page => page.id)]),
-    onHome: () => {
-      const homeId = resolveHomePage(paginatedLayout)?.id;
-      const index = allFiltered.findIndex(page => page.id === homeId);
-      handlePageChange(Math.max(0, index));
-    },
+    onHome: goHome,
   });
   const handleBackgroundPointerDown = useCallback((e: React.PointerEvent) => {
     if (backgroundPressBlocked) return;
@@ -2327,6 +2341,7 @@ export function PanelContent({
                 data-panel-grid
                 className={`${styles.grid} ${touch.rearranging ? styles.gridRearranging : ''}`}
                 style={customTextStyle}
+                data-compact-drag={surface === 'y70' && activeDragId && widgetById(activeDragId)?.size === '1x1' ? 'true' : undefined}
               >
                 {page.widgets.map(w => (
                   <ErrorBoundary key={w.id} label={w.type}>
@@ -2386,7 +2401,7 @@ export function PanelContent({
                         onClose: touch.closeCtxMenu,
                       } : undefined}
                       onEnterImmersiveWidget={canEnterImmersive && (!restricted || restrictedAllowsWidget(w.type)) && widgetSupportsImmersiveOnLoad(w.type, isLandscape)
-                        ? (widget) => enterImmersive(widget.id) : undefined}
+                        ? (widget) => enterImmersive(widget) : undefined}
                     />
                   </ErrorBoundary>
                 ))}
@@ -2836,7 +2851,7 @@ export function PanelContent({
             // The preview edits in the device page's settings pane, as a plain click does.
             onEdit={() => (simulator ? onSimulatorWidgetClicked?.(ctxWidget.id) : openWidgetSettings(ctxWidget, ctxPoint))}
             onRemove={() => removeWidget(ctxWidget.id)}
-            onImmersive={!embedded && immersiveAvailable ? () => enterImmersive(ctxWidget.id) : undefined}
+            onImmersive={!embedded && immersiveAvailable ? () => enterImmersive(ctxWidget) : undefined}
             onWebBack={webNav.back ? () => webViewHost.sendCommand(ctxWidget.id, 'back') : undefined}
             onWebForward={webNav.forward ? () => webViewHost.sendCommand(ctxWidget.id, 'forward') : undefined}
             onWebHome={webNav.home ? () => webViewHost.sendCommand(ctxWidget.id, 'home') : undefined}
@@ -2873,6 +2888,7 @@ export function PanelContent({
         const def = lookupApp(w.type);
         const Comp = def?.Touch;
         if (!Comp) return null;
+        if (glassSurface === 'y70' && (immersiveTarget?.type !== w.type || immersiveTarget.deviceId !== deviceId)) return null;
         // key forces a fresh mount each open/close so overlay internal state
         // (mountState, swipe offset) never carries across sessions.
         return (
@@ -2899,7 +2915,9 @@ export function PanelContent({
               // Immersive views own state the user sets from inside them (the
               // media visualizer's on/off + effect), so the persist path has to
               // reach the layout from run mode, not only from the edit sheet.
-              onUpdate={cfg => updateWidgetConfig(w.id, cfg)}
+              onUpdate={cfg => {
+                if (currentImmersive.current === immersiveTarget) updateWidgetConfig(w.id, cfg);
+              }}
             />
           </PanelImmersiveOverlay>
         );

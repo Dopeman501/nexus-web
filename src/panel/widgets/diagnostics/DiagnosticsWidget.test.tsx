@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PanelWidget } from '../../types';
 import { PanelPreviewProvider } from '../common/PanelPreviewContext';
 import { DiagnosticsWidget } from './DiagnosticsWidget';
+import { DIAGNOSTICS_PREVIEW } from './diagnosticsPreviewData';
+import { useDiagnosticsHealth } from '../../../hooks/useDiagnosticsHealth';
+
+vi.mock('../../../hooks/useDiagnosticsHealth', () => ({
+  useDiagnosticsHealth: vi.fn(() => ({ health: null, loading: false, error: false })),
+}));
 
 vi.mock('../../../hooks/useUiSettings', () => ({
   useFeatureFlags: () => ({ diagnostics: true }),
@@ -23,6 +29,23 @@ function renderWidget(size: PanelWidget['size'], onSectionNavigate?: () => void)
 }
 
 describe('DiagnosticsWidget', () => {
+  it.each([
+    { health: null, loading: true, error: false, label: 'common.loading' },
+    { health: null, loading: false, error: true, label: 'diagnostics.loadFailed' },
+    { health: { ...DIAGNOSTICS_PREVIEW, supported: false }, loading: false, error: false, label: 'diagnostics.status.unknown' },
+    { health: { ...DIAGNOSTICS_PREVIEW, overall: 'act' as const }, loading: false, error: false, label: 'diagnostics.status.act' },
+  ])('renders $label for compact diagnostics', ({ health, loading, error, label }) => {
+    vi.mocked(useDiagnosticsHealth).mockReturnValueOnce({ health, loading, error, mocked: false, refresh: vi.fn() });
+    render(<DiagnosticsWidget widget={widget('1x1')} />);
+    expect(screen.getByRole('status')).toHaveTextContent(label);
+  });
+
+  it('shows only the overall health on a compact tile', () => {
+    renderWidget('1x1');
+    expect(screen.getByRole('status')).toHaveTextContent('diagnostics.status.ok');
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
+  });
+
   it('renders one status dot per domain at 2x2', () => {
     renderWidget('2x2');
     expect(screen.getAllByRole('img').map(el => el.getAttribute('aria-label'))).toEqual([

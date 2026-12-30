@@ -28,6 +28,12 @@ export const PRIVILEGED_DECK_ACTION_TYPES: ReadonlySet<DeckActionType> = new Set
   'openFile', 'openFolder', 'hotkey', 'hotkeySwitch', 'text', 'playAudio',
 ]);
 
+export function containsMonitorsOff(action: DeckAction): boolean {
+  if (action.type === 'monitorsOff') return true;
+  if (action.type === 'sequence') return action.steps.some(step => containsMonitorsOff(step.action));
+  return action.type === 'toggle' && (containsMonitorsOff(action.on) || containsMonitorsOff(action.off));
+}
+
 /** True when `action` is, or contains, a launchApp with a direct-shaped id. */
 export function hasDirectLaunchApp(action: DeckAction): boolean {
   if (action.type === 'launchApp') return isDirectLaunchTarget(action.appId);
@@ -75,6 +81,7 @@ export interface DeckDispatchLocation {
  * meaningful only alongside `location`.
  */
 export async function executeDeckAction(action: DeckAction, location?: DeckDispatchLocation, branch?: 'on' | 'off'): Promise<void> {
+  if (containsMonitorsOff(action)) return;
   if (location && isPrivilegedDeckAction(action)) {
     await postService('/panel/deck/dispatch', {
       deviceId: location.deviceId,

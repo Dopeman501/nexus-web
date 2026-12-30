@@ -107,7 +107,7 @@ export class Y70HomeHost {
   async kiosk(page: Page) {
     await page.setViewportSize({ width: 550, height: 1920 });
     await page.goto(`/panel/${fixtureId}`);
-    await expect(page.locator('.panel-root')).toBeVisible();
+    await expect(page.locator('.panel-root:not([role="dialog"])')).toBeVisible();
     await page.waitForFunction(() => (window as unknown as { y70HomeObservation?: { frames: string[] } }).y70HomeObservation!.frames.length >= 12);
     await expect(page.locator('[data-panel-page-id="home"]')).toHaveAttribute('aria-hidden', 'false');
     await expect.poll(() => this.record.layout?.activePageId).toBe('home');

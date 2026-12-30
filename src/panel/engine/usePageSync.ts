@@ -125,5 +125,15 @@ export function usePageSync(params: {
     if (layout.activePageId !== id) setLayout({ ...layout, activePageId: id });
   }, [paginatedLayout, layout, setLayout, blankPageIndex, shownPageIds]);
 
-  return { activePageIndex, setActivePageIndex, activePageIndexRef, pageCountRef, handlePageChange };
+  // An uninstall may invalidate the immersive view before the updated record
+  // arrives. Show Home immediately but never persist a pre-uninstall layout.
+  const goHome = useCallback((persist = true) => {
+    const home = resolveHomePage(paginatedLayout);
+    const index = home ? renderedPageIds.indexOf(home.id) : -1;
+    const target = index >= 0 ? index : renderedPageIds.findIndex(id => id !== BLANK_PAGE_ID);
+    if (persist && target >= 0) handlePageChange(target);
+    else setActivePageIndex(Math.max(0, target));
+  }, [paginatedLayout, renderedPageIds, handlePageChange]);
+
+  return { activePageIndex, setActivePageIndex, activePageIndexRef, pageCountRef, handlePageChange, goHome };
 }

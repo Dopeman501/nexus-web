@@ -58,6 +58,74 @@ afterEach(() => {
 });
 
 describe('useDeckInstance - initial load', () => {
+  it('reprojects on an app switch until an explicit override arrives', async () => {
+    getDeckPresetMock.mockResolvedValue({ ...PRESET, deck: label('First') });
+    const { result } = renderHook(() => useDeckInstance('widget:one', 'widget', { cols: 1, rows: 1 }));
+    await waitFor(() => expect(result.current.target?.config.pages[0].slots).toEqual([{ label: 'First' }]));
+    getDeckPresetMock.mockResolvedValue({ ...PRESET, deck: label('Second') });
+    await act(async () => capturedTopics.deck?.({ kind: 'preset', presetId: PRESET.id }));
+    await waitFor(() => expect(result.current.target?.config.pages[0].slots).toEqual([{ label: 'Second' }]));
+    getDeckInstanceMock.mockResolvedValue({ ...INSTANCE, singleKey: { label: 'Own' } });
+    await act(async () => capturedTopics.deck?.({ kind: 'active', instanceId: 'widget:one' }));
+    await waitFor(() => expect(result.current.target?.config.pages[0].slots).toEqual([{ label: 'Own' }]));
+    expect(updateDeckInstanceMock).not.toHaveBeenCalled();
+  });
+  it('keeps compact edits independent, supports undo, and expands back to the untouched preset', async () => {
+    const original = { ...PRESET, deck: label('Original') };
+    getDeckPresetMock.mockResolvedValue(original);
+    updateDeckInstanceMock.mockImplementation(async (_id, patch) => ({ ...INSTANCE, ...(patch as Partial<DeckInstance>) }));
+    const { result, rerender } = renderHook(({ cols }) => useDeckInstance('widget:one', 'widget', { cols, rows: 1 }, true),
+      { initialProps: { cols: 1 } });
+    await waitFor(() => expect(result.current.target?.config.pages[0].slots).toEqual([{ label: 'Original' }]));
+    await act(async () => result.current.target!.updateSlot(0, [], 0, { label: 'One' }));
+    expect(result.current.target?.config.pages[0].slots).toEqual([{ label: 'One' }]);
+    await act(async () => result.current.undo());
+    expect(result.current.target?.config.pages[0].slots).toEqual([{ label: 'Original' }]);
+    await act(async () => result.current.redo());
+    expect(result.current.target?.config.pages[0].slots).toEqual([{ label: 'One' }]);
+    rerender({ cols: 4 });
+    await waitFor(() => expect(result.current.preset).toEqual(original));
+    expect(updateDeckPresetMock).not.toHaveBeenCalled();
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it('reports a refused compact edit and retries by re-reading without writing twice', async () => {
+    updateDeckInstanceMock.mockResolvedValue(null);
+    const { result } = renderHook(() => useDeckInstance('widget:one', 'widget', { cols: 1, rows: 1 }, true));
+    await waitFor(() => expect(result.current.target).not.toBeNull());
+    await act(async () => result.current.target!.updateSlot(0, [], 0, { label: 'One' }));
+    expect(result.current.error).toBe(true);
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.target?.config.pages[0].slots).toEqual([{}]));
+    expect(result.current.error).toBe(false);
+    expect(updateDeckInstanceMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits one isolated key, including a new instance with no preset, without touching shared presets', async () => {
+    getDeckInstanceMock.mockResolvedValue({ mode: 'custom', activePresetId: '' });
+    const { result } = renderHook(() => useDeckInstance('widget:one', 'widget', { cols: 1, rows: 1 }, true));
+    await waitFor(() => expect(result.current.target).not.toBeNull());
+    expect(getDeckPresetMock).not.toHaveBeenCalled();
+    expect(updateDeckInstanceMock).not.toHaveBeenCalled();
+    const singleKey = { action: { type: 'monitorsOff' as const } };
+    updateDeckInstanceMock.mockResolvedValue({ ...INSTANCE, singleKey });
+    act(() => result.current.target!.updateSlot(0, [], 0, singleKey));
+    await waitFor(() => expect(updateDeckInstanceMock).toHaveBeenCalledWith('widget:one', { singleKey }), { timeout: 2000 });
+    expect(updateDeckPresetMock).not.toHaveBeenCalled();
+    expect(result.current.target?.config.pages[0].slots).toEqual([singleKey]);
+  });
+
+  it('projects a preset, never its folders, page navigation, second pages, or Recent Apps', async () => {
+    const deck: DeckConfig = { pages: [{ slots: [{ folder: { slots: [{ label: 'hidden' }] } }, { label: 'hidden' }] }, { slots: [{ label: 'hidden' }] }] };
+    getDeckPresetMock.mockResolvedValue({ ...PRESET, deck });
+    getDeckInstanceMock.mockResolvedValue({ ...INSTANCE, mode: 'recentApps' });
+    const { result } = renderHook(() => useDeckInstance('widget:one', 'widget', { cols: 1, rows: 1 }, true));
+    await waitFor(() => expect(result.current.target).not.toBeNull());
+    expect(result.current.target?.config.pages).toEqual([{ slots: [{}] }]);
+    expect(result.current.instance?.mode).toBe('custom');
+    expect(updateDeckInstanceMock).not.toHaveBeenCalled();
+  });
+
   it('fetches the instance, the preset list, and the active preset\'s full config', async () => {
     const { result } = renderHook(() => useDeckInstance('streamdeck:SN1', 'physical', { cols: 3, rows: 2 }));
     await waitFor(() => expect(result.current.loaded).toBe(true));

@@ -7,6 +7,7 @@ export interface InnerGrid { cols: number; rows: number; count: number; }
 /** Inner icon-grid dimensions for a widget size. */
 export function innerGridForSize(size: PanelWidgetSize | string): InnerGrid {
   switch (size) {
+    case '1x1': return { cols: 1, rows: 1, count: 1 };
     case '4x4': return { cols: 4, rows: 4, count: 16 };
     case '4x1': return { cols: 4, rows: 1, count: 4 };
     case '4x2': return { cols: 4, rows: 2, count: 8 };
@@ -454,8 +455,7 @@ interface FittedPageResult { page: DeckPage; origins: FittedSlotOrigin[]; }
  * Fits one authored page's slots to a target key count T, chunking into
  * multiple pages with synthesized next/prev nav keys when the authored
  * content overflows T. Requires T >= 3 (room for prev + 1 content + next in
- * a middle chunk); a smaller T truncates instead of chunking, which never
- * happens for a real deck or widget grid (both bottom out at 4 keys).
+ * a middle chunk). A 1x1 widget bypasses this pagination entirely.
  */
 function fitPageWithOrigins(slots: readonly DeckSlot[], authoredPage: number, kind: FitGridTarget['kind'], keyCount: number): FittedPageResult[] {
   const trimLen = trimmedLength(slots);
@@ -520,6 +520,16 @@ export interface FitToGridResult {
  */
 export function fitToGridWithOrigins(preset: FitGridPreset, target: FitGridTarget): FitToGridResult {
   const keyCount = target.cols * target.rows;
+  if (target.kind === 'widget' && keyCount === 1) {
+    const first = preset.deck.pages[0]?.slots[0];
+    const slot = !first || first.auto || first.folder || first.action?.type === 'page' || first.action?.type === 'pageIndicator'
+      ? {} : first;
+    return {
+      config: { pages: [{ slots: [slot] }], defaultTitleStyle: preset.deck.defaultTitleStyle },
+      origins: [[{ kind: 'authored', page: 0, slotIndex: 0 }]],
+      pageOrigins: [0],
+    };
+  }
   const perAuthoredPage = preset.deck.pages.map((p, authoredPage) => fitPageWithOrigins(p.slots, authoredPage, target.kind, keyCount)
     .map(r => (p.dials ? { ...r, page: { ...r.page, dials: p.dials } } : r)));
   const flat = perAuthoredPage.flat();

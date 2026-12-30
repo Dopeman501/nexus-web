@@ -8,6 +8,26 @@
   height: 100%;
 }
 
+.widget[data-size='1x1'] {
+  container-type: size;
+  padding: 5%;
+  gap: 4%;
+  .icon { width: 36cqmin; height: 36cqmin; }
+}
+
+.summary {
+  display: flex;
+  gap: 3cqmin;
+  align-items: center;
+  text-align: center;
+  font-size: 12cqmin;
+  font-weight: var(--weight-heading);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  > :first-child { flex-shrink: 0; }
+  > span:last-child { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
 .icon {
   color: var(--text-dim);
 }

@@ -26,8 +26,8 @@ export function StopwatchWidget({ widget }: WidgetProps) {
   };
 
   return (
-    <div className={`${styles.container} ${isWide ? styles.wide : styles.compact}`}>
-      <div ref={boxRef} className={styles.fitBox}>
+    <div className={`${styles.container} ${isWide ? styles.wide : styles.compact}`} data-single-cell={widget.size === '1x1'}>
+      <div ref={boxRef} className={styles.fitBox} role="timer">
         <div
           ref={contentRef}
           className={styles.display}

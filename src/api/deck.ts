@@ -9,7 +9,7 @@ import {
 } from './service';
 import { saveBlobToFile } from '../lib/saveFile';
 import { sanitizeFileName } from '../panel/widgets/lighting/page/mappingUtils';
-import type { DeckConfig } from '../panel/widgets/deck/types';
+import type { DeckConfig, DeckSlot } from '../panel/widgets/deck/types';
 
 export type DeckInstanceMode = 'custom' | 'recentApps';
 
@@ -35,6 +35,7 @@ export interface DeckPresetFull extends DeckPresetSummary {
 }
 
 export interface DeckInstance {
+  singleKey?: DeckSlot;
   mode: DeckInstanceMode;
   activePresetId: string;
 }
@@ -148,7 +149,7 @@ export async function importDeckPreset(file: File, allowPrivileged: boolean): Pr
   return { kind: 'failed' };
 }
 
-/** `grid` sizes a widget instance's first-time preset (no-op once one exists). */
+/** A 1x1 read stays unbound until its first edit. Larger grids initialize a shared preset. */
 export async function getDeckInstance(id: string, grid?: { cols: number; rows: number }): Promise<DeckInstance | null> {
   const qs = grid ? `?cols=${grid.cols}&rows=${grid.rows}` : '';
   const res = await fetchService<DeckInstanceResponse>(`/deck/instances/${encodeURIComponent(id)}${qs}`);
@@ -156,6 +157,7 @@ export async function getDeckInstance(id: string, grid?: { cols: number; rows: n
 }
 
 export interface UpdateDeckInstanceBody {
+  singleKey?: DeckSlot;
   mode?: DeckInstanceMode;
   activePresetId?: string;
 }

@@ -11,6 +11,22 @@
   height: 100%;
 }
 
+.widget[data-size='1x1'] {
+  padding: 0;
+  container-type: size;
+}
+
+.launch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6cqmin;
+  font-size: 18cqmin;
+  font-weight: var(--weight-display);
+  svg { width: 48cqmin; height: 48cqmin; }
+  span { max-width: 95cqi; overflow: hidden; text-overflow: ellipsis; }
+}
+
 .main {
   display: flex;
   flex-direction: column;

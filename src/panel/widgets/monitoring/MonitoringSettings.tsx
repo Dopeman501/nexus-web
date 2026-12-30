@@ -664,25 +664,27 @@ export function MonitoringSettings({ widget, surface, desktopEditor, onUpdate, s
     <div className={styles.settingsRoot}>
       {activeConfig && (
         <>
-          <SettingsSection title={t('monitoring.settings.design')}>
-            <div className={styles.designRow}>
-              {designKeysForSlot(widget.size, layout, activeSlot).map(k => {
-                const Icon = DESIGN_ICONS[k];
-                const active = k === activeConfig.design;
-                return (
-                  <IconLabelButton
-                    key={k}
-                    className={styles.designBtn}
-                    active={active}
-                    icon={Icon ? <Icon aria-hidden="true" /> : undefined}
-                    title={GAUGE_DESIGN_LABELS[k]}
-                    ariaLabel={GAUGE_DESIGN_LABELS[k]}
-                    onPress={() => onUpdate({ [`slot${activeSlot}_design`]: k })}
-                  />
-                );
-              })}
-            </div>
-          </SettingsSection>
+          {widget.size !== '1x1' && (
+            <SettingsSection title={t('monitoring.settings.design')}>
+              <div className={styles.designRow}>
+                {designKeysForSlot(widget.size, layout, activeSlot).map(k => {
+                  const Icon = DESIGN_ICONS[k];
+                  const active = k === activeConfig.design;
+                  return (
+                    <IconLabelButton
+                      key={k}
+                      className={styles.designBtn}
+                      active={active}
+                      icon={Icon ? <Icon aria-hidden="true" /> : undefined}
+                      title={GAUGE_DESIGN_LABELS[k]}
+                      ariaLabel={GAUGE_DESIGN_LABELS[k]}
+                      onPress={() => onUpdate({ [`slot${activeSlot}_design`]: k })}
+                    />
+                  );
+                })}
+              </div>
+            </SettingsSection>
+          )}
 
           <SettingsSection title={t('monitoring.settings.sensor')}>
             <div className={styles.sensorRow}>

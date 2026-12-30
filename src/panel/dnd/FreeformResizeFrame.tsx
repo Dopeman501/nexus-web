@@ -132,6 +132,7 @@ export function FreeformResizeFrame({
   return (
     <div
       data-freeform-frame=""
+      data-compact={widget.size === '1x1' ? 'true' : undefined}
       data-touch={touch ? 'true' : undefined}
       data-freeform-widget={widget.id}
       data-hover={hover ? 'true' : undefined}

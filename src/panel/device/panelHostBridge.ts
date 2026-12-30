@@ -41,6 +41,66 @@ interface PanelBridgeWindow {
   webkit?: { messageHandlers?: { nexusPanel?: HostPoster } };
 }
 
+let nextMonitorRequest = 0;
+const MONITOR_REPLY_TIMEOUT_MS = 2000;
+
+/** The Windows kiosk acknowledges queuing the command, not the monitors' physical state. */
+export function requestMonitorsOff(onResult: (accepted: boolean) => void): () => void {
+  const host = (window as unknown as PanelBridgeWindow).chrome?.webview;
+  const requestId = ++nextMonitorRequest;
+  let pending = true;
+  const cleanup = () => {
+    pending = false;
+    window.clearTimeout(timer);
+    host?.removeEventListener?.('message', onMessage);
+    window.removeEventListener('pointerdown', interrupt, true);
+    window.removeEventListener('keydown', interrupt, true);
+    document.removeEventListener('visibilitychange', interrupt);
+    pageObserver?.disconnect();
+  };
+  const cancel = () => {
+    if (!pending) return;
+    cleanup();
+    try {
+      host?.postMessage({ type: 'nexus.panel.cancelMonitorsOff', requestId });
+    } catch {
+      // The kiosk also expires pending requests independently of the page.
+    }
+  };
+  const interrupt = () => {
+    if (!pending) return;
+    cancel();
+    onResult(false);
+  };
+  const page = document.activeElement?.closest('[data-panel-page-id]');
+  const pageObserver = page ? new MutationObserver(() => {
+    if (page.getAttribute('aria-hidden') === 'true') interrupt();
+  }) : null;
+  const finish = (accepted: boolean) => {
+    if (!pending) return;
+    cleanup();
+    onResult(accepted);
+  };
+  const onMessage = (event: Event) => {
+    const msg = parsed((event as MessageEvent).data);
+    if (msg?.type === 'nexus.panel.monitorsOffResult' && msg.requestId === requestId) {
+      finish(msg.accepted === true);
+    }
+  };
+  const timer = window.setTimeout(interrupt, MONITOR_REPLY_TIMEOUT_MS);
+  try {
+    window.addEventListener('pointerdown', interrupt, true);
+    window.addEventListener('keydown', interrupt, true);
+    document.addEventListener('visibilitychange', interrupt);
+    if (page) pageObserver?.observe(page, { attributes: true, attributeFilter: ['aria-hidden'] });
+    host?.addEventListener?.('message', onMessage);
+    host?.postMessage({ type: 'nexus.panel.monitorsOff', requestId });
+  } catch {
+    finish(false);
+  }
+  return cancel;
+}
+
 function hostPoster(): { post: (msg: PanelHostMessage) => void } | null {
   if (typeof window === 'undefined') return null;
   const w = window as unknown as PanelBridgeWindow;

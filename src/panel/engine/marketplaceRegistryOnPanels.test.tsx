@@ -4,14 +4,14 @@
 // undefined, the widget had no component, and the cell rendered blank - an app
 // could be added to a panel and would simply never appear.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 vi.mock('../../widgets/api', () => ({ listInstalledApps: vi.fn() }));
 
 import { listInstalledApps } from '../../widgets/api';
 import { useOemAppSeed } from './useOemAppSeed';
 import { lookupApp } from '../widgets/registry';
-import { _resetMarketplaceRegistryForTests } from '../../widgets/marketplaceRegistry';
+import { _resetMarketplaceRegistryForTests, reloadMarketplaceApps } from '../../widgets/marketplaceRegistry';
 
 const LISTING = {
   id: 'com.hellonexus.aquarium', name: 'Aquarium', version: '1.0.0',
@@ -39,6 +39,22 @@ beforeEach(() => { _resetMarketplaceRegistryForTests(); mockList.mockResolvedVal
 afterEach(() => { _resetMarketplaceRegistryForTests(); vi.clearAllMocks(); });
 
 describe('marketplace registry on panel surfaces', () => {
+  it('keeps an immersive facet through a failed refresh and retires it on confirmed uninstall', async () => {
+    mockList.mockResolvedValueOnce([{ ...LISTING, immersive: true }] as never);
+    const { result } = renderHook(() => {
+      useOemAppSeed(seedArgs(false));
+      return lookupApp('app:com.hellonexus.aquarium')?.Touch;
+    });
+    await waitFor(() => expect(result.current).toBeDefined());
+    const first = result.current;
+    mockList.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { expect(await reloadMarketplaceApps()).toBe(false); });
+    expect(result.current).toBe(first);
+    mockList.mockResolvedValueOnce([]);
+    await act(async () => { expect(await reloadMarketplaceApps()).toBe(true); });
+    expect(result.current).toBeUndefined();
+  });
+
   it('loads the registry even when the OEM seed is disabled (any panel)', async () => {
     expect(lookupApp('app:com.hellonexus.aquarium')).toBeUndefined();
     renderHook(() => useOemAppSeed(seedArgs(false)));

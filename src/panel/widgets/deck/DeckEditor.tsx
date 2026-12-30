@@ -85,7 +85,7 @@ export function DeckEditor({ target, page: pageProp, onPageChange, folderPath, o
 
   return (
     <div className={styles.root}>
-      <SettingsBlock><DeckPageStrip
+      {!(target.kind === 'widget' && target.keyCount === 1) && <SettingsBlock><DeckPageStrip
         pageCount={pageCount}
         currentPage={page}
         onSelectPage={onSelectPage}
@@ -94,7 +94,7 @@ export function DeckEditor({ target, page: pageProp, onPageChange, folderPath, o
         currentPageHasContent={pageHasContent(target.config.pages[page] ?? { slots: [] })}
         removeCount={target.removePageKeyCount(page)}
         canRemove={target.authoredPageCount > 1}
-      /></SettingsBlock>
+      /></SettingsBlock>}
 
       {inFolder && (
         <SettingsBlock><div className={styles.breadcrumb}>

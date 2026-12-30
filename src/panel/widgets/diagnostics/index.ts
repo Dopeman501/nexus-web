@@ -10,6 +10,7 @@ export const diagnosticsApp: AppManifest = {
     type: 'diagnostics',
     i18nKey: 'panel.widget.diagnostics',
     icon: Stethoscope,
+    y70Compact: true,
     sizes: ['2x2', '4x2'],
     defaultSize: '2x2',
     supportsImmersive: { portrait: false, landscape: false },

@@ -17,6 +17,16 @@ $tile-pad-fraction: math.div($tile-pad, $round-box);
 }
 
 .solo   { grid-template-columns: 1fr; }
+.solo:has(> .slot[data-compact='true']) {
+  grid-template-rows: minmax(0, 1fr);
+  padding: 5%;
+}
+
+.slot[data-compact='true'] {
+  container-type: size;
+  --gauge-value-size: 28cqmin;
+  --type-gauge-caption: 12cqmin;
+}
 .grid2col { grid-template-columns: 1fr 1fr; }
 .grid2row { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
 .grid2x2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }

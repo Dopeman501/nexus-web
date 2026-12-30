@@ -18,8 +18,9 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const LOCALES_DIR = new URL('../src/locales/', import.meta.url).pathname;
+const LOCALES_DIR = fileURLToPath(new URL('../src/locales/', import.meta.url));
 
 const files = readdirSync(LOCALES_DIR).filter(f => f.endsWith('.json'));
 const enFile = files.find(f => f === 'en.json');

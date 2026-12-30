@@ -20,6 +20,25 @@ function mount(options: { kiosk?: boolean; shown?: string[]; stored?: PanelLayou
 }
 
 describe('Y70 Home startup and navigation', () => {
+  it('returns locally without writing a stale layout, then persists the refreshed Home', () => {
+    const { result, rerender, stored, setLayout } = mount({ kiosk: false });
+    act(() => result.current.goHome(false));
+    expect(result.current.activePageIndex).toBe(1);
+    expect(setLayout).not.toHaveBeenCalled();
+    const changed = { ...stored, pages: stored.pages.filter(p => p.id !== 'b') };
+    rerender({ layout: changed, loaded: true });
+    act(() => result.current.goHome());
+    expect(result.current.activePageIndex).toBe(0);
+    expect(setLayout).toHaveBeenCalledExactlyOnceWith({ ...changed, activePageId: 'a' });
+  });
+
+  it('does not save a blank or fabricate a page if the last widget was removed', () => {
+    const { result, setLayout } = mount({ stored: { ...seed(), pages: [] } });
+    act(() => result.current.goHome());
+    expect(result.current.activePageIndex).toBe(0);
+    expect(setLayout).not.toHaveBeenCalled();
+  });
+
   it('never treats a changed save callback as a new remote page before the Home echo arrives', () => {
     const stored = seed();
     const save = vi.fn();

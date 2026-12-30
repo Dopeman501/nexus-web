@@ -73,7 +73,8 @@ export function DeckInstanceEditor({
   selectedSlot, onSelectedSlotChange, surface, desktopEditor, bodyMode = 'full',
 }: DeckInstanceEditorProps) {
   const { t } = useTranslation();
-  const mode = deck.instance?.mode ?? 'custom';
+  const single = kind === 'widget' && instanceGrid.cols === 1 && instanceGrid.rows === 1;
+  const mode = single ? 'custom' : deck.instance?.mode ?? 'custom';
   const [importOpen, setImportOpen] = useState(false);
   const [startersOpen, setStartersOpen] = useState(false);
 
@@ -102,11 +103,17 @@ export function DeckInstanceEditor({
   };
 
   // headerRail hosts show the note next to their own preview instead.
-  const fitNote = bodyMode === 'full' ? deckFitNote(deck.preset, instanceGrid, kind, t) : null;
+  const fitNote = !single && bodyMode === 'full' ? deckFitNote(deck.preset, instanceGrid, kind, t) : null;
 
   return (
     <div className={styles.root}>
-      {bodyMode === 'full' && (
+      {single && (
+        <SettingsBlock>
+          <Button type="button" size="sm" tone="neutral" onClick={deck.undo} disabled={!deck.canUndo}>{t('panel.settings.deck.presets.undo')}</Button>
+          <Button type="button" size="sm" tone="neutral" onClick={deck.redo} disabled={!deck.canRedo}>{t('panel.settings.deck.presets.redo')}</Button>
+        </SettingsBlock>
+      )}
+      {!single && bodyMode === 'full' && (
         <SettingsBlock><DeckPresetToolbar
           deck={deck}
           desktopActions={desktopActions}
@@ -123,7 +130,7 @@ export function DeckInstanceEditor({
           onImportStarters={desktopActions ? () => setStartersOpen(true) : undefined}
         /></SettingsBlock>
       )}
-      {bodyMode === 'full' && desktopActions && (
+      {!single && bodyMode === 'full' && desktopActions && (
         <>
           <ElgatoImportModal
             open={importOpen}
@@ -147,14 +154,14 @@ export function DeckInstanceEditor({
       {mode !== 'recentApps' && fitNote && <SettingsBlock><p className={styles.fitNote}>{fitNote}</p></SettingsBlock>}
 
       {bodyMode === 'full' && mode !== 'recentApps' && (
-        deck.target ? (
+        deck.target && !(single && deck.error) ? (
           <DeckEditor
             target={deck.target}
-            page={page}
+            page={single ? 0 : page}
             onPageChange={onPageChange}
-            folderPath={folderPath}
+            folderPath={single ? [] : folderPath}
             onFolderPathChange={onFolderPathChange}
-            selectedSlot={selectedSlot}
+            selectedSlot={single ? 0 : selectedSlot}
             onSelectedSlotChange={onSelectedSlotChange}
             surface={surface}
             desktopEditor={desktopEditor}

@@ -18,6 +18,35 @@ const targets = [
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(useAudioTriggerTargets).mockReturnValue({ targets, loading: false, saving: false, error: null, change, refresh }); });
 
 describe('Audio Trigger tile and immersive controls', () => {
+  it('shows a compact disabled state when no target is configured', () => {
+    vi.mocked(useAudioTriggerTargets).mockReturnValue({ targets: [], loading: false, saving: false, error: null, change, refresh });
+    render(<AudioTriggerWidget widget={{ ...widget, size: '1x1' }} />);
+    expect(screen.getByRole('button', { name: 'Turn all Audio Trigger on' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(en['panel.audioTrigger.widget.empty']);
+  });
+
+  it('keeps retry separate from opening the device view in a compact tile', () => {
+    const open = vi.fn();
+    vi.mocked(useAudioTriggerTargets).mockReturnValue({ targets: [], loading: false, saving: false, error: 'load', change, refresh });
+    render(<AudioTriggerWidget widget={{ ...widget, size: '1x1' }} onEnterImmersive={open} />);
+    expect(screen.getByRole('button', { name: 'Turn all Audio Trigger on' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('keeps the compact toggle and device controls separate', () => {
+    const open = vi.fn();
+    render(<AudioTriggerWidget widget={{ ...widget, size: '1x1' }} onEnterImmersive={open} />);
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.getByText('Mixed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn all Audio Trigger off' }));
+    expect(change).toHaveBeenCalledExactlyOnceWith({ enabled: false });
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Device controls' }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it('shows mixed state and switches every configured target off without changing intensity', () => {
     render(<AudioTriggerWidget widget={widget} />);
     fireEvent.click(screen.getByRole('button', { name: 'Turn all Audio Trigger off' }));

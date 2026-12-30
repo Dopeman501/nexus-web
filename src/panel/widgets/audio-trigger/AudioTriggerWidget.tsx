@@ -31,19 +31,20 @@ function ControlStatus({ control }: { control: ReturnType<typeof useControls> })
   </span>;
 }
 
-export function AudioTriggerWidget({ onEnterImmersive }: WidgetProps) {
+export function AudioTriggerWidget({ widget, onEnterImmersive }: WidgetProps) {
   const { t } = useTranslation();
   const control = useControls();
   const toggleLabel = t(control.enabled ? 'panel.audioTrigger.widget.turnOff' : 'panel.audioTrigger.widget.turnOn');
-  return <div className={styles.tile} data-audio-trigger-widget onClick={() => onEnterImmersive?.()}>
+  const compact = widget.size === '1x1';
+  return <div className={styles.tile} data-compact={compact} data-audio-trigger-widget onClick={() => onEnterImmersive?.()}>
     <button type="button" className={styles.master} data-on={control.enabled > 0} aria-pressed={control.enabled > 0}
       aria-label={toggleLabel} disabled={control.disabled}
       onPointerDown={event => event.stopPropagation()}
       onClick={event => { event.stopPropagation(); control.change({ enabled: control.enabled === 0 }); }}>
-      <AudioTriggerGlyph size="1.8em" /><span>{t('panel.widget.audio-trigger')}</span>
+      <AudioTriggerGlyph size="1.8em" />{!compact && <span>{t('panel.widget.audio-trigger')}</span>}
     </button>
-    <AudioIntensitySlider value={control.value} mixed={control.mixedIntensity} disabled={control.disabled}
-      ariaLabel={t('panel.audioTrigger.widget.intensity')} onChange={intensity => control.change({ intensity })} />
+    {!compact && <AudioIntensitySlider value={control.value} mixed={control.mixedIntensity} disabled={control.disabled}
+      ariaLabel={t('panel.audioTrigger.widget.intensity')} onChange={intensity => control.change({ intensity })} />}
     <div className={styles.footer}>
       <ControlStatus control={control} />
       {onEnterImmersive && <button type="button" className={styles.expand} aria-label={t('panel.audioTrigger.widget.devices')}

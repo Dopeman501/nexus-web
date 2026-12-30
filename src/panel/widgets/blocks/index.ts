@@ -8,6 +8,7 @@ export const blocksApp: AppManifest = {
     type: 'blocks',
     i18nKey: 'panel.widget.blocks',
     icon: BlocksIcon,
+    y70Compact: true,
     sizes: ['2x2', '4x2'],
     defaultSize: '2x2',
     supportsImmersive: { portrait: true, landscape: false },

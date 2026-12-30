@@ -333,6 +333,7 @@ export function designKeysForSlot(
   layout: SlotLayout,
   slotIndex: number,
 ): GaugeDesignKey[] {
+  if (size === '1x1') return ['text'];
   if (isSplitLayout(size, layout)) return layout.split === 'rows' ? SHORT_CELL_DESIGN_KEYS : NARROW_CELL_DESIGN_KEYS;
   if (!isSmallCell(size, layout, slotIndex)) return GAUGE_DESIGN_KEYS;
   return heroSmallDesignKeys(size, slotIndex);

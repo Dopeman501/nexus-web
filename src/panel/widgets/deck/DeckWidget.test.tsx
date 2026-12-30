@@ -2,6 +2,9 @@ import { render, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const executeDeckAction = vi.fn();
+const turnOff = vi.fn();
+const monitor = { enabled: true, status: 'ready', turnOff };
+vi.mock('../monitors-off/useMonitorsOff', () => ({ useMonitorsOff: () => monitor }));
 vi.mock('./deckExecutor', async importOriginal => {
   const actual = await importOriginal<typeof import('./deckExecutor')>();
   // isPrivilegedDeckAction is pure (no REST side effect) - keep the real
@@ -56,10 +59,65 @@ function mockDeck(pages: DeckPage[], size: PanelWidget['size'] = '2x2') {
 
 describe('DeckWidget', () => {
   beforeEach(() => {
+    turnOff.mockClear();
+    monitor.enabled = true;
+    monitor.status = 'ready';
     executeDeckAction.mockClear();
     mockUseDeckInstance.mockReset();
     mockUseRecentApps.mockReset();
     mockUseRecentApps.mockReturnValue({ apps: [], focusedProcessKey: undefined, excluded: [], loaded: true, setExcluded: vi.fn(), clear: vi.fn(), activate: vi.fn() });
+  });
+
+  it('a 1x1 keeps just the first root key and routes Monitors Off directly to the kiosk', () => {
+    mockDeck([{ slots: [{ action: { type: 'monitorsOff' } }, { action: { type: 'power', action: 'shutdown' } }] }]);
+    const { container } = render(<DeckWidget widget={widget('1x1')} surface="y70" deviceId="panel" />);
+    const slots = container.querySelectorAll('[data-deck-slot-index]');
+    expect(slots).toHaveLength(1);
+    expect(slots[0]).toHaveAccessibleName();
+    fireEvent.click(slots[0]);
+    expect(turnOff).toHaveBeenCalledTimes(1);
+    expect(executeDeckAction).not.toHaveBeenCalled();
+  });
+
+  it('never sends a monitor action through ordinary dispatch or a toggle', () => {
+    mockDeck([{ slots: [{ action: { type: 'toggle', state: { kind: 'internal' }, on: { type: 'monitorsOff' }, off: { type: 'monitorsOff' } } }] }]);
+    const { container } = render(<DeckWidget widget={widget()} />);
+    fireEvent.click(container.querySelector('[data-deck-slot-index="0"]')!);
+    expect(turnOff).not.toHaveBeenCalled();
+    expect(executeDeckAction).not.toHaveBeenCalled();
+  });
+
+  it('shows pending and failure on the pressed key only and permits a manual retry', () => {
+    mockDeck([{ slots: [{ action: { type: 'monitorsOff' } }, { action: { type: 'monitorsOff' } }] }]);
+    const tile = () => <DeckWidget widget={widget()} surface="y70" deviceId="panel" />;
+    const { container, rerender } = render(tile());
+    const pressed = container.querySelector('[data-deck-slot-index="1"]')!;
+    fireEvent.click(pressed);
+    monitor.status = 'pending';
+    rerender(tile());
+    expect(pressed).toBeDisabled();
+    expect(pressed).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(pressed);
+    expect(turnOff).toHaveBeenCalledTimes(1);
+    monitor.status = 'failed';
+    rerender(tile());
+    expect(pressed).toBeEnabled();
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(pressed.querySelector('[role="alert"]')).not.toBeNull();
+    fireEvent.click(pressed);
+    expect(turnOff).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not arm unsupported or malformed monitor keys', () => {
+    mockDeck([{ slots: [{ action: { type: 'monitorsOff' } }, { action: { type: 'monitorsOff', op: 'other' } as DeckAction }] }]);
+    monitor.enabled = false;
+    const { container, rerender } = render(<DeckWidget widget={widget()} />);
+    expect(container.querySelector('[data-deck-slot-index="0"]')).toBeDisabled();
+    monitor.enabled = true;
+    rerender(<DeckWidget widget={widget()} surface="y70" deviceId="panel" />);
+    fireEvent.click(container.querySelector('[data-deck-slot-index="1"]')!);
+    expect(turnOff).not.toHaveBeenCalled();
+    expect(executeDeckAction).not.toHaveBeenCalled();
   });
 
   it('renders one cell per inner-grid slot for the size', () => {

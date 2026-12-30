@@ -13,6 +13,17 @@ export function BenchmarkWidget({ widget }: WidgetProps) {
   const size = widget.size;
   const [now] = useState(() => Date.now());
 
+  if (size === '1x1') {
+    return (
+      <PanelWidgetShell size={size} className={styles.widget}>
+        <div className={styles.launch} role="img" aria-label={t('benchmark.start')}>
+          <Gauge aria-hidden />
+          {latest && <span>{Math.round(latest.composite)}</span>}
+        </div>
+      </PanelWidgetShell>
+    );
+  }
+
   if (!latest) {
     return (
       <PanelWidgetShell size={size}>

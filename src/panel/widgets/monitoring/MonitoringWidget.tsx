@@ -263,6 +263,7 @@ export function MonitoringWidget({ widget, selectedSlot, onSelectSlot }: WidgetP
           <PerfSlot
             key={`${i}-${device}-${sensorName}`}
             slotIndex={i}
+            compact={widget.size === '1x1'}
             sensors={sensors}
             fpsSensors={fpsSensors}
             networkSensors={networkSensors}
@@ -289,6 +290,7 @@ export function MonitoringWidget({ widget, selectedSlot, onSelectSlot }: WidgetP
 }
 
 interface PerfSlotProps {
+  compact?: boolean;
   slotIndex?: number;
   sensors: ReturnType<typeof useSensors>;
   fpsSensors: HardwareSensor[];
@@ -312,7 +314,7 @@ interface PerfSlotProps {
   onSelect?: () => void;
 }
 
-export function PerfSlot({ slotIndex, sensors, fpsSensors, networkSensors, extras, device, sensorName, design, scale = DEFAULT_SCALE_MODE, fixedMin, fixedMax, valueColor = false, valueColorReverse, gaugeGradient, labelOverride, labelMode, tempPrefs, selected = false, onSelect }: PerfSlotProps) {
+export function PerfSlot({ compact, slotIndex, sensors, fpsSensors, networkSensors, extras, device, sensorName, design, scale = DEFAULT_SCALE_MODE, fixedMin, fixedMax, valueColor = false, valueColorReverse, gaugeGradient, labelOverride, labelMode, tempPrefs, selected = false, onSelect }: PerfSlotProps) {
   const { monitoringTempUnit, numberFormat } = useUnitPrefs();
   const effectiveSensorName = device === 'network' && !sensorName ? NETWORK_SENSOR_TOTAL : sensorName;
   const sensor = resolveSensor(sensors, fpsSensors, networkSensors, device, effectiveSensorName, tempPrefs, extras);
@@ -395,13 +397,13 @@ export function PerfSlot({ slotIndex, sensors, fpsSensors, networkSensors, extra
     : <GaugeComponent {...props} />;
 
   if (!onSelect) {
-    return <div className={styles.slot} data-monitoring-slot-index={slotIndex}>{content}</div>;
+    return <div className={styles.slot} data-compact={compact} data-monitoring-slot-index={slotIndex}>{content}</div>;
   }
 
   return (
     <button
       type="button"
-      data-monitoring-slot-index={slotIndex}
+      data-compact={compact} data-monitoring-slot-index={slotIndex}
       className={`${styles.slot} ${styles.slotSelectable} ${selected ? styles.slotSelected : ''}`}
       aria-pressed={selected}
       aria-label={`Select ${resolvedLabel}`}

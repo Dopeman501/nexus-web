@@ -1,7 +1,5 @@
-// Deck data model: a DeckConfig lives on a host-wide preset (api/deck.ts's
-// DeckPresetFull.deck), never on a widget's own config - a deck instance
-// (a physical Stream Deck or a Deck widget) only stores which preset it
-// points at (useDeckInstance).
+// DeckConfig lives on a host-wide preset. A widget instance can additionally
+// store its own 1x1 key without changing the shared preset (useDeckInstance).
 import type { ScaleMode } from '../monitoring/perfDomain';
 
 export type DeckIconKind = 'lucide' | 'emoji' | 'app' | 'image';
@@ -97,6 +95,7 @@ export type DeckAction =
   | { type: 'sequence'; steps: DeckSequenceStep[] }
   | { type: 'toggle'; on: DeckAction; off: DeckAction; state?: DeckToggleState }
   | { type: 'page'; op: DeckPageOp; target?: number }
+  | { type: 'monitorsOff' }
   | { type: 'pageIndicator' }
   // Physical-deck-only: the deck's own screen brightness/blank state. No-op
   // on the touch widget (see deckExecutor); a physical Stream Deck's service

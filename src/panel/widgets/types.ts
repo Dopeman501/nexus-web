@@ -122,6 +122,8 @@ export interface AppMetadata {
   defaultSize: PanelWidgetSize;
   /** The sizes offered on panels that hold several widgets, when fewer than `sizes`; a single-widget panel keeps its own. */
   gridSizes?: PanelWidgetSize[];
+  /** Additional compact size for the Y70 grid only. */
+  y70Compact?: boolean;
   /**
    * Opts the widget into freeform resizing in the panel editor: beyond `sizes` it may take
    * any span from the freeform minimum side up that the device grid holds. Its content must lay out at any span.

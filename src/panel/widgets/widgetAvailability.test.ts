@@ -222,6 +222,15 @@ describe('removed blank widget', () => {
 });
 
 describe('sizesForSurface', () => {
+  it.each(['audio-trigger', 'monitors-off', 'benchmark', 'snake', 'blocks', 'stopwatch',
+    'timer', 'diagnostics', 'deck', 'monitoring'])('offers a single cell only on Y70 for %s', type => {
+    const { meta } = lookupApp(type)!;
+    expect(sizesForSurface(meta, 'y70')).toContain('1x1');
+    expect(sizesForSurface(meta, 'y70', true, { slots: 4, landscape: false })).toContain('1x1');
+    expect(sizesForSurface(meta, 'monitor', true)).not.toContain('1x1');
+    expect(sizesForSurface(meta, 'desktop')).not.toContain('1x1');
+    expect(sizesForSurface(meta, 'phone')).not.toContain('1x1');
+  });
   it('hides 2x4 from every multi-widget surface', () => {
     // 2x4 is reserved for the q60 single-widget surface. y70 / phone /
     // desktop should never see it offered in the size picker, even on

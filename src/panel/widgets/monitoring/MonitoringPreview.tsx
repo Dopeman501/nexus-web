@@ -79,7 +79,7 @@ export function MonitoringPreview({ widget }: WidgetProps) {
   const size = widgetLayoutSize(widget.size);
   // A 2x2 defaults to one gauge (two sensors there need a picked split), so the
   // catalog shows one sensor. Larger tiles keep the CPU+memory pair.
-  const solo = size === '2x2';
+  const solo = size === '2x2' || size === '1x1';
   const slots = useMemo(
     () => (solo ? PREVIEW_SLOTS.slice(0, 1) : PREVIEW_SLOTS)
       .map((slot, i) => buildGauge(slot, defaultSlotDesign(widget.size, i))),
@@ -96,9 +96,9 @@ export function MonitoringPreview({ widget }: WidgetProps) {
   return (
     <div className={`${styles.performance} ${layoutClass}${fullBleed ? ` ${styles.fullBleed}` : ''}`}>
       {slots.map(({ key, design, props }) => {
-        const Gauge = GAUGE_DESIGNS[design] ?? GAUGE_DESIGNS.sparkline;
+        const Gauge = size === '1x1' ? GAUGE_DESIGNS.text : GAUGE_DESIGNS[design] ?? GAUGE_DESIGNS.sparkline;
         return (
-          <div className={styles.slot} key={key}>
+          <div className={styles.slot} data-compact={size === '1x1'} key={key}>
             <Gauge {...props} />
           </div>
         );

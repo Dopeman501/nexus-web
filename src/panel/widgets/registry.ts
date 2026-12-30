@@ -42,6 +42,7 @@ import { obsApp } from './obs';
 import { steamApp } from './steam';
 import { coolingApp } from './cooling';
 import { displaysApp } from './displays';
+import { monitorsOffApp } from './monitors-off';
 import { timerApp } from './timer';
 import { stopwatchApp } from './stopwatch';
 import { calculatorApp } from './calculator';
@@ -82,6 +83,7 @@ export const APP_REGISTRY: Record<string, AppManifest> = {
   steam:      steamApp,
   cooling:    coolingApp,
   displays:   displaysApp,
+  'monitors-off': monitorsOffApp,
   timer:      timerApp,
   stopwatch:  stopwatchApp,
   calculator: calculatorApp,
@@ -283,8 +285,11 @@ export function sizesForSurface(meta: AppManifest['meta'], surface?: PanelSurfac
   if (single !== undefined) {
     return meta.sizes.includes(single) ? [single] : [];
   }
-  if (forcedGrid) return sizesForSlots(meta, forcedGrid);
-  return (meta.gridSizes ?? meta.sizes).filter(s => !SINGLE_WIDGET_SIZES.has(s));
+  const sizes = forcedGrid
+    ? sizesForSlots(meta, forcedGrid)
+    : (meta.gridSizes ?? meta.sizes).filter(s => !SINGLE_WIDGET_SIZES.has(s));
+  return surface === 'y70' && meta.y70Compact && !sizes.includes('1x1')
+    ? [...sizes, '1x1'] : sizes;
 }
 
 // A grid with a forced short axis offers only sizes that fit it (columns in portrait,

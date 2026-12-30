@@ -19,7 +19,7 @@ beforeAll(() => {
   Element.prototype.setPointerCapture = vi.fn();
 });
 
-function setup() {
+function setup(tile: PanelWidget = widget) {
   const onBegin = vi.fn(() => true);
   const onUpdate = vi.fn();
   const onStep = vi.fn();
@@ -27,7 +27,7 @@ function setup() {
   const onExit = vi.fn();
   const { container } = render(
     <div data-surface="y70">
-      <FreeformResizeFrame widget={widget} label="Web View" room={ROOM} onBegin={onBegin} onUpdate={onUpdate} onStep={onStep} onEnd={onEnd} onCancel={onCancelProp} onExit={onExit} />
+      <FreeformResizeFrame widget={tile} label="Web View" room={ROOM} onBegin={onBegin} onUpdate={onUpdate} onStep={onStep} onEnd={onEnd} onCancel={onCancelProp} onExit={onExit} />
     </div>,
   );
   return { onBegin, onUpdate, onStep, onEnd, onExit, container };
@@ -38,9 +38,29 @@ const move = (el: Element, x: number, y: number) => fireEvent.pointerMove(el, { 
 const release = (el: Element, x: number, y: number) => fireEvent.pointerUp(el, { clientX: x, clientY: y, pointerId: 1 });
 
 describe('FreeformResizeFrame', () => {
+  it('limits the compact corner treatment to a single cell', () => {
+    const { container } = setup({ ...widget, size: '1x1' });
+    const frame = container.querySelector<HTMLElement>('[data-freeform-frame]')!;
+    expect(frame).toHaveAttribute('data-compact', 'true');
+    expect(frame.style.gridColumn).toBe('2 / span 1');
+    expect(frame.style.gridRow).toBe('3 / span 1');
+  });
+
+  it('ends a cancelled corner gesture only once', () => {
+    const { onEnd, onUpdate } = setup({ ...widget, size: '1x1' });
+    const handle = screen.getByRole('button', { name: 'panel.freeform.handle.topLeft' });
+    press(handle, 10, 10);
+    move(handle, 11, 11);
+    fireEvent.pointerCancel(handle);
+    fireEvent.pointerCancel(handle);
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
   it('places the frame on the widget rect and exposes four labelled handles', () => {
     const { container } = setup();
     const frame = container.querySelector<HTMLElement>('[data-freeform-frame]')!;
+    expect(frame).not.toHaveAttribute('data-compact');
     expect(frame.style.gridColumn).toBe('2 / span 6');
     expect(frame.style.gridRow).toBe('3 / span 4');
     for (const key of ['topLeft', 'topRight', 'bottomLeft', 'bottomRight']) {

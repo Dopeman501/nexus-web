@@ -22,6 +22,7 @@ function formatMs(ms: number): { h: string; m: string; s: string } {
 }
 
 type Phase = 'setup' | 'running';
+type TimeUnit = 'H' | 'M' | 'S';
 
 export function TimerWidget({ widget }: WidgetProps) {
   const { t } = useTranslation();
@@ -31,9 +32,11 @@ export function TimerWidget({ widget }: WidgetProps) {
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(5);
   const [seconds, setSeconds] = useState(0);
+  const [unit, setUnit] = useState<TimeUnit>('M');
   const primeAlarm = useTimerAlarm(isComplete, readTimerAlarm(widget.config));
 
   const isWide = widget.size === '4x2' || widget.size === '4x4';
+  const singleCell = widget.size === '1x1';
   const canStart = hours > 0 || minutes > 0 || seconds > 0;
 
   const handleStart = useCallback(() => {
@@ -60,6 +63,38 @@ export function TimerWidget({ widget }: WidgetProps) {
       resume();
     }
   }, [isRunning, pause, resume]);
+
+  if (phase === 'setup' && singleCell) {
+    const fields = {
+      H: { value: hours, max: 23, set: setHours },
+      M: { value: minutes, max: 59, set: setMinutes },
+      S: { value: seconds, max: 59, set: setSeconds },
+    };
+    const selected = fields[unit];
+    const adjust = (delta: number) => {
+      const count = selected.max + 1;
+      selected.set((selected.value + delta + count) % count);
+    };
+    return (
+      <div className={`${styles.container} ${styles.singleCell}`}>
+        <div className={styles.fields}>
+          {(['H', 'M', 'S'] as const).map(key => (
+            <button type="button" key={key} aria-pressed={unit === key} onClick={() => setUnit(key)}>
+              <span>{key}</span> {pad(fields[key].value)}
+            </button>
+          ))}
+        </div>
+        <div className={styles.controls}>
+          <IconLabelButton variant="bare" icon={<ChevronDown size={16} />}
+            ariaLabel={t('panel.widget.timer.decrease', { unit })} onPress={() => adjust(-1)} />
+          <IconLabelButton variant="bare" icon={<ChevronUp size={16} />}
+            ariaLabel={t('panel.widget.timer.increase', { unit })} onPress={() => adjust(1)} />
+          <IconLabelButton variant="bare" icon={<Play size={16} fill="currentColor" stroke="none" />}
+            ariaLabel={t('panel.stopwatch.start')} disabled={!canStart} onPress={handleStart} />
+        </div>
+      </div>
+    );
+  }
 
   if (phase === 'setup') {
     return (
@@ -90,7 +125,7 @@ export function TimerWidget({ widget }: WidgetProps) {
 
   return (
     <div
-      className={`${styles.container} ${isWide ? styles.wide : styles.compact}`}
+      className={`${styles.container} ${singleCell ? styles.singleCell : isWide ? styles.wide : styles.compact}`}
       data-complete={isComplete ? 'true' : undefined}
     >
       <div ref={boxRef} className={styles.fitBox}>

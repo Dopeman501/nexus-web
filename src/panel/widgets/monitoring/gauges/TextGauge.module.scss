@@ -33,3 +33,18 @@
   white-space: nowrap;
   max-width: 100%;
 }
+
+:global([data-compact='true']) .text {
+  padding: 0;
+  gap: 5cqmin;
+  .label {
+    margin: 0;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}

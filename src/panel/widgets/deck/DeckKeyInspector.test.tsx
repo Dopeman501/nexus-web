@@ -421,6 +421,24 @@ describe('DeckKeyInspector - text action', () => {
 });
 
 describe('DeckKeyInspector - deckBrightness/deckSleep are physical-deck-only', () => {
+  it('offers Monitors Off immediately after Power on Y70 only, with customizable icon and title', () => {
+    const key = 'panel.settings.deck.action.monitorsOff';
+    const view = renderWidgetInspector([{}], { surface: 'y70', desktopEditor: true });
+    const options = screen.getAllByRole('option');
+    const power = screen.getByRole('option', { name: 'panel.settings.deck.action.power' });
+    const off = screen.getByRole('option', { name: key });
+    expect(options.indexOf(off)).toBe(options.indexOf(power) + 1);
+    fireEvent.click(off);
+    expect(screen.getByText('panel.settings.icon')).toBeInTheDocument();
+    expect(screen.getByText('panel.settings.deck.titleStyle.section')).toBeInTheDocument();
+    view.unmount();
+    const other = renderWidgetInspector([{}], { surface: 'phone', desktopEditor: true });
+    expect(screen.queryByRole('option', { name: key })).toBeNull();
+    other.unmount();
+    renderInspector();
+    expect(screen.queryByRole('option', { name: key })).toBeNull();
+  });
+
   it('hides the Stream Deck category entirely on a touch-widget target', () => {
     renderWidgetInspector();
 

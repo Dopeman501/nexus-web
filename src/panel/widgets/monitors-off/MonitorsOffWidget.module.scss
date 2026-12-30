@@ -1,0 +1,45 @@
+.tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
+.button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7cqmin;
+  width: 88%;
+  height: 88%;
+  padding: 0;
+  border: none;
+  border-radius: 12cqmin;
+  color: var(--text);
+  background: var(--panel-control-translucent);
+  font: inherit;
+  font-size: clamp(12px, 10cqmin, 30px);
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &[data-wide='true'] { flex-direction: row; }
+  &[data-compact='true'] {
+    width: 94%;
+    height: 94%;
+    font-size: 13cqmin;
+    overflow-wrap: anywhere;
+  }
+  svg { width: 38cqmin; height: 38cqmin; color: var(--panel-accent); }
+  &:enabled:active, &[aria-busy='true'] {
+    background: var(--panel-accent);
+    color: var(--panel-accent-text, var(--accent-text));
+    svg { color: inherit; }
+  }
+  &:focus-visible { outline: 2px solid var(--panel-accent); outline-offset: 2px; }
+  &:disabled { cursor: default; }
+}

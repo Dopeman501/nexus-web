@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, FolderInput, FolderOpen, Plus, Trash2, X } from 'lucide-react';
 import { useDraggable } from '@dnd-kit/core';
 import { Button } from '../../../components/common/Button/Button';
+import { usePanelGlassSurface } from '../common/PanelGlassSurfaceContext';
 import { useTranslation } from '../../../lib/i18n';
 import { DECK_SWATCHES } from '../../../lib/settings';
 import { fetchService, isDirectActive, isRelayActive, pickSystemPath } from '../../../api/service';
@@ -162,7 +163,7 @@ const DECK_ACTION_CATEGORIES: DeckActionCategory[] = [
   {
     key: 'system',
     labelKey: 'panel.settings.deck.category.system',
-    kinds: ['launchApp', 'openUrl', 'openFile', 'openFolder', 'system', 'hotkey', 'hotkeySwitch', 'text', 'power', 'playAudio'],
+    kinds: ['launchApp', 'openUrl', 'openFile', 'openFolder', 'system', 'hotkey', 'hotkeySwitch', 'text', 'power', 'monitorsOff', 'playAudio'],
   },
   {
     key: 'nexus',
@@ -206,6 +207,7 @@ export function defaultActionFor(kind: DeckActionType): DeckAction {
     case 'system': return { type: 'system', action: { op: 'volumeUp' } };
     case 'hotkey': return { type: 'hotkey', keys: '' };
     case 'text': return { type: 'text', text: '' };
+    case 'monitorsOff': return { type: 'monitorsOff' };
     case 'power': return { type: 'power', action: 'lock' };
     case 'audioOutput': return { type: 'audioOutput', deviceId: '' };
     case 'audioInput': return { type: 'audioInput', deviceId: '' };
@@ -245,6 +247,7 @@ function defaultActionForPickerKind(kind: Exclude<DeckPickerKind, 'folder'>): De
  */
 export function slotForPickerKind(kind: DeckPickerKind, base: DeckSlot = {}, titleDefault?: DeckTitleStyle): DeckSlot {
   const title = base.title ?? (titleDefault ? { ...titleDefault } : undefined);
+  if (kind === 'monitorsOff') return { ...base, title, folder: undefined, hotkeyTag: undefined, action: { type: kind } };
   if (kind === 'folder') return { ...base, title, action: undefined, folder: base.folder ?? { slots: [] } };
   return { ...base, title, folder: undefined, action: defaultActionForPickerKind(kind) };
 }
@@ -1395,11 +1398,13 @@ export function DeckKeyInspector({ target, page, folderPath, onFolderPathChange,
   // deckSleep are hidden here (and from every nested sequence/toggle step
   // below) rather than offered as a silent no-op button.
   const nestedAllowed = kindsForTarget(NESTED_KINDS, target.kind);
-  const categories = target.kind === 'physical'
-    ? DECK_ACTION_CATEGORIES
-    : DECK_ACTION_CATEGORIES
-        .map(c => ({ ...c, kinds: kindsForTarget(c.kinds, target.kind) }))
-        .filter(c => c.kinds.length > 0);
+  const glass = usePanelGlassSurface(surface);
+  const allowMonitorsOff = target.kind === 'widget' && surface === 'y70' && glass === 'y70';
+  const single = target.kind === 'widget' && target.keyCount === 1;
+  const categories = DECK_ACTION_CATEGORIES
+    .filter(c => !single || c.key !== 'navigation')
+    .map(c => ({ ...c, kinds: kindsForTarget(c.kinds, target.kind).filter(k => k !== 'monitorsOff' || allowMonitorsOff) }))
+    .filter(c => c.kinds.length > 0);
 
   // A slot with no assigned action or folder has nothing to style, so the
   // editor stays empty until one is picked from the action list.
@@ -1443,6 +1448,7 @@ export function DeckKeyInspector({ target, page, folderPath, onFolderPathChange,
   const showFolderEdit = kind === 'folder' && !gridEntersFolders;
   const hasActionConfig = showFolderEdit || (!!slot.action
     && slot.action.type !== 'pageIndicator'
+    && slot.action.type !== 'monitorsOff'
     && !(slot.action.type === 'page' && slot.action.op !== 'goto'));
 
   // A monitoring tile never shows slot.icon (see the tile layout contract) -
@@ -1462,7 +1468,7 @@ export function DeckKeyInspector({ target, page, folderPath, onFolderPathChange,
   const isWeather = slot.action?.type === 'weather';
 
   // Any deck can carry a global hotkey, on a surface that has a keyboard and a desktop session.
-  const keyHotkey = canBindGlobalHotkey(surface, desktopEditor) && !!target.presetId;
+  const keyHotkey = !single && kind !== 'monitorsOff' && canBindGlobalHotkey(surface, desktopEditor) && !!target.presetId;
 
   // fitToGrid inserted this key to move between pages on an overflowing
   // preset; it is never authored and DeckTarget.updateSlot/swapSlots refuse
@@ -1478,6 +1484,7 @@ export function DeckKeyInspector({ target, page, folderPath, onFolderPathChange,
   return (
     <DeckEditContext.Provider value={{ freezeSeed: false, serviceOps: target.kind === 'physical' }}>
     <div className={part === 'picker' ? `${styles.root} ${styles.pickerFill}` : styles.root}>
+      {kind === 'monitorsOff' && !allowMonitorsOff && <p>{t('lighting.sensor.unavailable')}</p>}
       {showPicker && (
         <SettingsSection
           title={t('panel.settings.deck.actionType')}

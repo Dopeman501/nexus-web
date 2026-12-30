@@ -28,6 +28,18 @@
   --_hit-min: 44px;
 }
 
+// At preview scale a single cell can be smaller than two minimum hit areas.
+// Keep the middle of the tile available for moving it, including on touch.
+.frame[data-compact='true'] .handle {
+  max-width: 30%;
+  max-height: 30%;
+
+  &::before {
+    max-width: 100%;
+    max-height: 100%;
+  }
+}
+
 // A corner bracket: two thick edges meeting in the tile's own corner radius.
 .handle {
   position: absolute;

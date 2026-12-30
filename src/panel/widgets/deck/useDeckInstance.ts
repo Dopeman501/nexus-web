@@ -7,10 +7,21 @@ import {
 import { useMultiplex, useTopicCallback } from '../../../hooks/useMultiplexSocket';
 import { useUndoRedo } from '../../../hooks/useUndoRedo';
 import { makePresetDeckTarget, type DeckTarget } from './deckTarget';
-import { AUTO_SAVE_DEBOUNCE_MS, emptyDeck, normalizeDeckConfig } from './deckLayout';
+import { AUTO_SAVE_DEBOUNCE_MS, emptyDeck, fitToGrid, normalizeDeckConfig } from './deckLayout';
 import type { DeckConfig } from './types';
 
 const MAX_UNDO_DEPTH = 50;
+
+// Project the active preset until the user edits this instance's own key.
+// Keep its original binding and every other page intact for expansion.
+function singleKeyPreset(instance: DeckInstance, source?: DeckPresetFull): DeckPresetFull {
+  const projected = source && fitToGrid(source, { cols: 1, rows: 1, kind: 'widget' });
+  const key = instance.singleKey ?? projected?.pages[0]?.slots[0] ?? {};
+  return {
+    id: instance.singleKey ? '' : instance.activePresetId ?? '', name: '', cols: 1, rows: 1, pageCount: 1,
+    deck: { pages: [{ slots: [{ ...key, hotkeyTag: undefined }] }], defaultTitleStyle: projected?.defaultTitleStyle },
+  };
+}
 
 // The service is being fixed to always create a preset with one empty page,
 // but a zero-page one is still possible to receive (an old/foreign record) -
@@ -120,6 +131,9 @@ function useOwnDeckInstance(
   editing: boolean,
 ): UseDeckInstanceResult {
   const [instance, setInstance] = useState<DeckInstance | null>(null);
+  const single = kind === 'widget' && instanceGrid.cols === 1 && instanceGrid.rows === 1;
+  const readGeneration = useRef(0);
+  const singleWrite = useRef<Promise<void> | null>(null);
   const [preset, setPreset] = useState<DeckPresetFull | null>(null);
   const [presets, setPresets] = useState<DeckPresetSummary[]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -142,18 +156,23 @@ function useOwnDeckInstance(
     // instance joins the first preset sized to it); a physical instance
     // already carries its grid on the deck's own preset once one exists.
     const grid = kind === 'widget' ? instanceGridRef.current : undefined;
-    const [inst, list] = await Promise.all([getDeckInstance(instanceId, grid), getDeckPresets()]);
+    const generation = ++readGeneration.current;
+    if (singleWrite.current) await singleWrite.current;
+    if (generation !== readGeneration.current) return;
+    const [inst, list] = await Promise.all([getDeckInstance(instanceId, grid), single ? [] : getDeckPresets()]);
+    if (generation !== readGeneration.current) return;
     if (instanceIdRef.current !== instanceId) return;
     if (!inst) { setLoadError(true); return; }
-    setInstance(normalizeInstance(inst));
+    setInstance(single ? { ...inst, mode: 'custom' } : normalizeInstance(inst));
     setPresets(list);
-    const full = await getDeckPreset(inst.activePresetId);
-    if (instanceIdRef.current !== instanceId) return;
+    const source = single && (inst.singleKey || !inst.activePresetId) ? undefined : await getDeckPreset(inst.activePresetId);
+    if (instanceIdRef.current !== instanceId || generation !== readGeneration.current) return;
+    const full = single && source !== null ? singleKeyPreset(inst, source) : source;
     if (!full) { setLoadError(true); return; }
     presetIdRef.current = full.id;
     setPreset(normalizePresetDeck(full));
     setLoadError(false);
-  }, [instanceId, kind]);
+  }, [instanceId, kind, single]);
 
   useEffect(() => {
     setInstance(null);
@@ -162,8 +181,9 @@ function useOwnDeckInstance(
     setLoadError(false);
     presetIdRef.current = null;
     void loadAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [instanceId, retryToken]);
+    const reads = readGeneration;
+    return () => { ++reads.current; };
+  }, [loadAll, retryToken]);
 
   const retry = useCallback(() => setRetryToken(t => t + 1), []);
 
@@ -191,7 +211,7 @@ function useOwnDeckInstance(
     pendingPutRef.current = null;
     pending.run();
   }, []);
-  useEffect(() => flushPending, [flushPending]);
+  useEffect(() => flushPending, [flushPending, single, instanceId]);
 
   const schedulePut = useCallback((presetId: string, deck: DeckConfig, grow?: { cols: number; rows: number }) => {
     // A later edit in the same debounce burst re-derives `grow` against the
@@ -216,6 +236,27 @@ function useOwnDeckInstance(
   const applyDeck = useCallback((next: DeckConfig) => {
     const current = presetRef.current;
     if (!current) return;
+    if (single && instanceId) {
+      ++readGeneration.current;
+      const singleKey = next.pages[0]?.slots[0] ?? {};
+      const generation = ++generationRef.current;
+      setPreset({ ...current, deck: next });
+      const save = async () => {
+        if (generationRef.current !== generation) return;
+        const written = await updateDeckInstance(instanceId, { singleKey }).catch(() => null);
+        if (instanceIdRef.current !== instanceId || generationRef.current !== generation
+            || instanceGridRef.current.cols !== 1 || instanceGridRef.current.rows !== 1) return;
+        if (!written?.singleKey) { setLoadError(true); return; }
+        setLoadError(false);
+        presetIdRef.current = '';
+        setInstance({ ...written, mode: 'custom' });
+        setPreset(singleKeyPreset(written));
+      };
+      const pending = (singleWrite.current ?? Promise.resolve()).then(save);
+      singleWrite.current = pending;
+      void pending.finally(() => { if (singleWrite.current === pending) singleWrite.current = null; });
+      return;
+    }
     const grid = instanceGridRef.current;
     // Editing a preset on a bigger instance than it was authored for grows
     // the preset to match, so it keeps that room on every instance - never
@@ -223,7 +264,7 @@ function useOwnDeckInstance(
     const grow = grid.cols * grid.rows > current.cols * current.rows ? grid : undefined;
     setPreset(grow ? { ...current, deck: next, cols: grow.cols, rows: grow.rows } : { ...current, deck: next });
     schedulePut(current.id, next, grow);
-  }, [schedulePut]);
+  }, [schedulePut, single, instanceId]);
 
   // A rapid run of commits (typing a label keystroke by keystroke, dragging)
   // collapses into one undo entry: the first commit of a burst pushes its
@@ -243,6 +284,12 @@ function useOwnDeckInstance(
     onUndo: () => undoRef.current(),
     onRedo: () => redoRef.current(),
   });
+
+  const clearHistory = undoRedo.reset;
+  useEffect(() => {
+    closeBurst();
+    clearHistory();
+  }, [single, instanceId, closeBurst, clearHistory]);
 
   const commitDeck = useCallback((next: DeckConfig) => {
     const current = presetRef.current;
@@ -348,6 +395,13 @@ function useOwnDeckInstance(
       kind?: string; presetId?: string; summary?: DeckPresetSummary; deck?: DeckConfig;
       instanceId?: string; instance?: DeckInstance;
     };
+    if (single) {
+      if (!singleWrite.current && ((frame.kind === 'active' && frame.instanceId === instanceId)
+        || (frame.kind === 'preset' && !!frame.presetId && frame.presetId === presetIdRef.current))) {
+        void loadAll();
+      }
+      return;
+    }
     if (frame.kind === 'presets') {
       void getDeckPresets().then(list => { if (instanceIdRef.current === instanceId) setPresets(list); });
       return;
@@ -376,7 +430,7 @@ function useOwnDeckInstance(
         });
       }
     }
-  }, [instanceId, closeBurst, undoRedo]));
+  }, [instanceId, closeBurst, undoRedo, single, loadAll]));
 
   return {
     instance,

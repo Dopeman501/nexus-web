@@ -79,6 +79,23 @@
   gap: 14px;
 }
 
+.compact[data-single-cell='true'] {
+  container-type: size;
+  gap: 6%;
+  padding: 5%;
+  .display, .display[data-hours='true'] { font-size: 21cqmin; }
+  .controls {
+    gap: 6cqmin;
+    button {
+      --icon-label-button-height: 36cqmin;
+      --icon-label-button-min-width: 38cqmin;
+      --icon-label-button-padding-x: 0;
+      --icon-label-button-padding-y: 0;
+      --icon-label-icon-size: 18cqmin;
+    }
+  }
+}
+
 // Start/pause is the widget's primary action, so it holds full contrast while
 // reset sits dim beside it at the shared component's default.
 .playBtn {

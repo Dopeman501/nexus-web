@@ -2,7 +2,7 @@ import {
   AppWindow, Globe, FileText, Folder, FolderOpen, Volume2, VolumeX, Volume1,
   Play, Pause, SkipForward, SkipBack, Sun, SunDim, Keyboard, Type, Power, Lock,
   Moon, RotateCcw, LogOut, Headphones, Mic, MicOff, Lightbulb, Palette, Fan,
-  Monitor, Gamepad2, ChevronRight, ChevronLeft, Undo2, Layers, ListOrdered, ToggleLeft,
+  Monitor, MonitorOff, Gamepad2, ChevronRight, ChevronLeft, Undo2, Layers, ListOrdered, ToggleLeft,
   Plus, Zap, Music, Wifi, Bluetooth, Camera, Image, Mail, MessageSquare,
   Calendar, Clock, Settings, Terminal, Search, Star, Heart, Home, Trash2,
   Download, Upload, Link, Bell, Sliders, Cpu, RefreshCw, Disc, Video, Tv, Speaker,
@@ -18,7 +18,7 @@ export const DECK_ICONS: Record<string, LucideIcon> = {
   AppWindow, Globe, FileText, Folder, FolderOpen, Volume2, VolumeX, Volume1,
   Play, Pause, SkipForward, SkipBack, Sun, SunDim, Keyboard, Type, Power, Lock,
   Moon, RotateCcw, LogOut, Headphones, Mic, MicOff, Lightbulb, Palette, Fan,
-  Monitor, Gamepad2, ChevronRight, ChevronLeft, Undo2, Layers, ListOrdered, ToggleLeft,
+  Monitor, MonitorOff, Gamepad2, ChevronRight, ChevronLeft, Undo2, Layers, ListOrdered, ToggleLeft,
   Plus, Zap, Music, Wifi, Bluetooth, Camera, Image, Mail, MessageSquare,
   Calendar, Clock, Settings, Terminal, Search, Star, Heart, Home, Trash2,
   Download, Upload, Link, Bell, Sliders, Cpu, RefreshCw, Disc, Video, Tv, Speaker,
@@ -81,6 +81,7 @@ export function deckCategory(action: DeckAction | undefined): DeckCategory {
     case 'hotkey':
     case 'hotkeySwitch': return 'keyboard';
     case 'text': return 'text';
+    case 'monitorsOff':
     case 'power': return 'power';
     case 'audioOutput':
     case 'audioInput': return 'audio';
@@ -172,6 +173,7 @@ export function autoIconName(action: DeckAction | undefined, isFolder = false): 
     case 'hotkey': return 'Keyboard';
     case 'hotkeySwitch': return 'RefreshCw';
     case 'text': return 'Type';
+    case 'monitorsOff': return 'MonitorOff';
     case 'power':
       switch (action.action) {
         case 'lock': return 'Lock';

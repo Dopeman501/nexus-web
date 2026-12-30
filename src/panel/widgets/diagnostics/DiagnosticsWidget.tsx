@@ -34,8 +34,25 @@ export function DiagnosticsWidget({ widget, onSectionNavigate }: WidgetProps) {
   const { t } = useTranslation();
   const preview = usePanelPreview();
   const flags = useFeatureFlags();
-  const { health: liveHealth } = useDiagnosticsHealth(!preview && flags.diagnostics);
+  const { health: liveHealth, loading, error } = useDiagnosticsHealth(!preview && flags.diagnostics);
   const health = preview ? DIAGNOSTICS_PREVIEW : liveHealth;
+
+  if (widget.size === '1x1') {
+    const disabled = !preview && !flags.diagnostics;
+    const status = !disabled && health?.supported && (preview || !error) ? health.overall : 'unknown';
+    const label = disabled ? t('featureDisabled.widget.diagnostics')
+      : !preview && error ? t('diagnostics.loadFailed')
+      : !health && loading ? t('common.loading') : t(statusLabelKey(status));
+    return (
+      <PanelWidgetShell size={widget.size} className={styles.widget}>
+        <Stethoscope className={styles.icon} aria-hidden />
+        <div role="status" className={styles.summary}>
+          <PanelStatusDot tone={panelToneFor(status)} />
+          <span>{label}</span>
+        </div>
+      </PanelWidgetShell>
+    );
+  }
 
   if (!preview && !flags.diagnostics) {
     return (

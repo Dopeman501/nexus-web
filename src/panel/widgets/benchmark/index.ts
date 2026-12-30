@@ -11,6 +11,7 @@ export const benchmarkApp: AppManifest = {
     type: 'benchmark',
     i18nKey: 'panel.widget.benchmark',
     icon: Gauge,
+    y70Compact: true,
     sizes: ['2x2', '4x2'],
     defaultSize: '2x2',
     supportsImmersive: { portrait: true, landscape: true },

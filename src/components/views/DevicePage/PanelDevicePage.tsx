@@ -9,6 +9,7 @@ import { SettingsSection } from '../../common/SettingsSection/SettingsSection';
 import { D215RotationSettings } from './D215RotationSettings';
 import { D215RestartSettings } from './D215RestartSettings';
 import { Notice } from '../../common/Notice/Notice';
+import { PanelGlassSurfaceProvider } from '../../../panel/widgets/common/PanelGlassSurfaceContext';
 import { WidgetContextMenu } from '../../../panel/widgets/common/WidgetContextMenu';
 import { BackgroundQuickImport, type BackgroundQuickImportHandle } from '../../../panel/background/BackgroundQuickImport';
 import { onBackgroundMediaCommitted } from '../../../api/panelBackgroundMedia';
@@ -1820,6 +1821,7 @@ export function PanelDevicePage({ device, platform = '', onOpenFirmware, onSecti
           <div className={styles.leftPane} inert={pageReorderBusy || pageScopeLoading}>
             {configuringWidget ? (
               <PanelGaugeGradientProvider value={gaugeGradientValue}>
+              <PanelGlassSurfaceProvider value={glassSurface}>
               <InlineWidgetSettings
                 key={configuringWidget.id}
                 widget={configuringWidget}
@@ -1841,6 +1843,7 @@ export function PanelDevicePage({ device, platform = '', onOpenFirmware, onSecti
                 onImmersiveOnLoadChange={handleImmersiveOnLoad}
                 onSectionNavigate={onSectionNavigate}
               />
+              </PanelGlassSurfaceProvider>
               </PanelGaugeGradientProvider>
             ) : (
               <>

@@ -54,6 +54,37 @@ describe('parseHotkey', () => {
 describe('executeDeckAction → REST', () => {
   beforeEach(() => { postService.mockClear(); fetchService.mockClear(); });
 
+  it('keeps imported monitor keys and mixed macros off every REST path', async () => {
+    const location = { deviceId: 'p', widgetId: 'w', page: 0, folderPath: [], slot: 0 };
+    const off: DeckAction = { type: 'monitorsOff' };
+    const sequence: DeckAction = { type: 'sequence', steps: [
+      { action: { type: 'text', text: 'private' } }, { action: off },
+    ] };
+    await executeDeckAction(off);
+    await executeDeckAction(sequence, location);
+    await executeDeckAction({ type: 'toggle', on: { type: 'system', action: { op: 'volumeUp' } }, off: sequence }, location);
+    expect(postService).not.toHaveBeenCalled();
+    expect(fetchService).not.toHaveBeenCalled();
+  });
+
+  it('keeps existing display brightness and Y70 functions independent from display sleep', async () => {
+    fetchService.mockResolvedValueOnce({ displays: [{ id: 'one', brightness: 96 }] });
+    await executeDeckAction({ type: 'system', action: { op: 'brightnessUp', displayId: 'one' } });
+    expect(postService).toHaveBeenLastCalledWith('/displays/one/brightness', { brightness: 100 });
+    fetchService.mockResolvedValueOnce(null);
+    await executeDeckAction({ type: 'system', action: { op: 'brightnessDown', displayId: 'two', step: 6 } });
+    expect(postService).toHaveBeenLastCalledWith('/displays/two/brightness', { brightness: 44 });
+    await executeDeckAction({ type: 'system', action: { op: 'brightnessSet', displayId: 'one', value: 13 } });
+    expect(postService).toHaveBeenLastCalledWith('/displays/one/brightness', { brightness: 13 });
+    await executeDeckAction({ type: 'nexus', action: { op: 'y70Power', on: false } });
+    expect(postService).toHaveBeenLastCalledWith('/y70/toggle', { toggle: true });
+    await executeDeckAction({ type: 'nexus', action: { op: 'y70Brightness', value: 0 } });
+    expect(postService).toHaveBeenLastCalledWith('/y70/brightness', { brightness: 0 });
+    await executeDeckAction({ type: 'nexus', action: { op: 'y70Rotation', orientation: 'portrait' } });
+    expect(postService).toHaveBeenLastCalledWith('/y70/rotation', { orientation: 'portrait' });
+    expect(postService).toHaveBeenCalledTimes(6);
+  });
+
   it('screenshot, screen recording and task manager reach the host from a widget press', async () => {
     await executeDeckAction({ type: 'system', action: { op: 'screenshot' } });
     expect(postService).toHaveBeenLastCalledWith('/system/screen-capture?record=false', {});

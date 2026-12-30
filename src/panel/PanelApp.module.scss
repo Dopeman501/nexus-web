@@ -1866,6 +1866,15 @@
   touch-action: none;
 }
 
+// The drop targets already occupy one track each. Make the available cells
+// visible during a compact drag without changing their size or hit testing.
+.grid[data-compact-drag='true'] > [data-panel-empty-cell-id] {
+  border-radius: var(--panel-card-radius, var(--radius));
+  outline: 1px dashed color-mix(in srgb, var(--text) 45%, transparent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
 // Source cell while the drag overlay floats at the cursor: hidden so the
 // user sees the empty slot, not a duplicate.
 .cellDragSource {

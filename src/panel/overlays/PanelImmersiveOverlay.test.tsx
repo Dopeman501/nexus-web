@@ -21,6 +21,22 @@ function dispatchTouch(target: Element, type: string, clientX: number, clientY: 
 }
 
 describe('PanelImmersiveOverlay', () => {
+  it('cancels the previous exit when deletion unmounts a closing overlay', () => {
+    vi.useFakeTimers();
+    try {
+      const onExit = vi.fn();
+      const old = render(<PanelImmersiveOverlay open onExit={onExit}>old</PanelImmersiveOverlay>);
+      fireEvent.click(screen.getByLabelText(CLOSE));
+      old.unmount();
+      render(<PanelImmersiveOverlay open onExit={onExit}>new</PanelImmersiveOverlay>);
+      act(() => { vi.advanceTimersByTime(500); });
+      expect(onExit).not.toHaveBeenCalled();
+      expect(screen.getByText('new')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renders the swipe hint as the only close control', () => {
     render(
       <PanelImmersiveOverlay open onExit={() => {}}>

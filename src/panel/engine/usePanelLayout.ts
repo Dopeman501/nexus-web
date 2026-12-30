@@ -144,6 +144,8 @@ interface UsePanelLayoutResult {
    * fetch settled, and the swap lands one render later.
    */
   hydrated: boolean;
+  /** Raw source paired with the accepted, normalized layout. */
+  acceptedSource?: PanelLayout;
   setLayout: (next: PanelLayout) => void;
 }
 
@@ -243,10 +245,9 @@ export function usePanelLayout(
   const { record, loaded, missing, refetch } = recordState;
   const displayBound = !!record?.displayId;
   const [layout, setLayoutState] = useState<PanelLayout>(() => defaultLayoutForSurface(surface));
-  // Starts false even when the record is already in hand: the effect below is
-  // what puts the stored layout into `layout`, and both must flip in the same
-  // commit.
-  const [hydrated, setHydrated] = useState(false);
+  // Keep the raw source paired with its normalized layout. A registry
+  // refresh can filter a placement before its removal reaches this record.
+  const [acceptedSource, setAcceptedSource] = useState<PanelLayout>();
   const [saveForbidden, setSaveForbidden] = useState(false);
   const writeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const writesInFlightRef = useRef(0);
@@ -297,7 +298,7 @@ export function usePanelLayout(
       if (at < own.length - 1 && (writeTimer.current || writesInFlightRef.current > 0)) return;
     }
     setLayoutState(normalizePanelLayout(storedLayout ?? defaultLayoutForSurface(surface), surface, deviceTouch, forcedGrid, displayBound));
-    setHydrated(storedLayout !== null);
+    setAcceptedSource(storedLayout ?? undefined);
   }, [storedLayout, surface, deviceTouch, forcedGrid, displayBound, canonKey]);
 
   const setLayout = useCallback((next: PanelLayout) => {
@@ -344,5 +345,5 @@ export function usePanelLayout(
     }
   }, []);
 
-  return { layout, loaded, deviceMissing: !writable, saveForbidden, hydrated, setLayout };
+  return { layout, loaded, deviceMissing: !writable, saveForbidden, hydrated: !!acceptedSource, acceptedSource, setLayout };
 }

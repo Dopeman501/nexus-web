@@ -43,7 +43,8 @@ const CATALOG_GRID_GAP = 12;
 // previews (and inserts) when the widget supports it on the surface.
 // Widgets without the preferred size keep their own shape.
 const CATALOG_SIZE_KEY = 'nexus.catalog.preferredSize';
-type CatalogPreferredSize = '2x2' | '4x2';
+type CatalogPreferredSize = '1x1' | '2x2' | '4x2';
+const OneByOneIcon = SIZE_ICONS['1x1'];
 
 const TwoByTwoIcon = SIZE_ICONS['2x2'];
 const FourByTwoIcon = SIZE_ICONS['4x2'];
@@ -53,11 +54,12 @@ const FourByTwoIcon = SIZE_ICONS['4x2'];
 // shrinks the 4x2's wide footprint at chip scale - the viewBox overrides
 // crop each glyph to its drawn bounds so the 4x2 renders wider than tall.
 const SIZE_PREF_ICONS = {
+  '1x1': <OneByOneIcon width={12} height={12} aria-hidden="true" />,
   '2x2': <TwoByTwoIcon width={16} height={16} viewBox="2 2 28 28" aria-hidden="true" />,
   '4x2': <FourByTwoIcon width={21} height={16} viewBox="0 4 32 24" aria-hidden="true" />,
 } as const;
 
-const SIZE_PREF_KEYS: readonly CatalogPreferredSize[] = ['2x2', '4x2'];
+const SIZE_PREF_KEYS: readonly CatalogPreferredSize[] = ['1x1', '2x2', '4x2'];
 
 type CatalogEntry = ReturnType<typeof getCatalogEntries>[number];
 
@@ -180,9 +182,11 @@ export function PanelWidgetCatalog({
   useEffect(() => {
     if (added && blockedTypeHints?.[added.type] !== undefined) setAdded(null);
   }, [added, blockedTypeHints]);
-  const [preferredSize, setPreferredSize] = usePersistentState<CatalogPreferredSize>(CATALOG_SIZE_KEY, '2x2');
-  const changePreferredSize = (key: string) => setPreferredSize(key === '4x2' ? '4x2' : '2x2');
-  const sizePrefOptions = SIZE_PREF_KEYS.map(size => ({
+  const [storedSize, setPreferredSize] = usePersistentState<CatalogPreferredSize>(CATALOG_SIZE_KEY, '2x2');
+  const choices = surface === 'y70' ? SIZE_PREF_KEYS : SIZE_PREF_KEYS.slice(1);
+  const preferredSize = choices.includes(storedSize) ? storedSize : '2x2';
+  const changePreferredSize = (key: string) => setPreferredSize(choices.find(size => size === key) ?? '2x2');
+  const sizePrefOptions = choices.map(size => ({
     key: size,
     label: SIZE_PREF_ICONS[size],
     ariaLabel: size,

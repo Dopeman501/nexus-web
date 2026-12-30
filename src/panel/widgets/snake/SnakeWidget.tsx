@@ -31,7 +31,12 @@ export function SnakeWidget({ widget, surface }: WidgetProps) {
 
   return (
     <PanelWidgetShell size={widget.size} className={styles.widget}>
-      <div className={styles.main}>
+      {widget.size === '1x1' ? (
+        <div className={styles.launch} role="img" aria-label={t('panel.widget.snake')}>
+          <Worm aria-hidden />
+          <span>{t('panel.widget.snake')}</span>
+        </div>
+      ) : <div className={styles.main}>
         <Worm className={styles.icon} aria-hidden />
         <div className={styles.title}>{t('panel.widget.snake')}</div>
         {/* Decorative: the tile itself opens the game, and usePanelTouchMode
@@ -45,7 +50,7 @@ export function SnakeWidget({ widget, surface }: WidgetProps) {
         >
           {t('panel.widget.snake.play')}
         </Button>
-      </div>
+      </div>}
     </PanelWidgetShell>
   );
 }

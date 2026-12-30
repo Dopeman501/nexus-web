@@ -131,7 +131,11 @@ function useCellVisual(slot: DeckSlot, liveSrc?: string): { accent: string; cont
   return { accent, content, empty };
 }
 
+interface MonitorKey { disabled: boolean; status: 'ready' | 'pending' | 'failed' }
+
 interface CellProps {
+  monitorKey?: MonitorKey;
+  accessibleName?: string;
   slot: DeckSlot;
   index: number;
   selectable: boolean;
@@ -144,7 +148,8 @@ interface CellProps {
 }
 
 /** Run/select cell (no drag). */
-function StaticCell({ slot, index, selectable, selected, onClick, onCellContextMenu, liveSrc }: CellProps) {
+function StaticCell({ slot, index, selectable, selected, onClick, onCellContextMenu, liveSrc, monitorKey, accessibleName }: CellProps) {
+  const { t } = useTranslation();
   const { accent, content, empty } = useCellVisual(slot, liveSrc);
   if (empty && !selectable) {
     return <div className={`${styles.cell} ${styles.empty}`} data-deck-slot-index={index} />;
@@ -156,11 +161,14 @@ function StaticCell({ slot, index, selectable, selected, onClick, onCellContextM
       className={cellClass(empty, selectable, selected)}
       style={{ '--deck-accent': accent } as CSSProperties}
       aria-pressed={selectable ? selected : undefined}
+      aria-label={accessibleName}
+      aria-busy={monitorKey?.status === 'pending' || undefined}
+      disabled={monitorKey?.disabled}
       onClick={e => { e.stopPropagation(); onClick(); }}
       onPointerDown={e => e.stopPropagation()}
       onContextMenu={e => { if (selectable) e.stopPropagation(); if (!slot.auto) onCellContextMenu?.(e, index, empty); }}
     >
-      {content}
+      {monitorKey?.status === 'failed' ? <span role="alert">{t('common.retry')}</span> : content}
     </button>
   );
 }
@@ -169,7 +177,7 @@ function StaticCell({ slot, index, selectable, selected, onClick, onCellContextM
  *  A synthesized page-nav key (slot.auto) is read-only - fitToGrid inserted
  *  it, and DeckTarget.updateSlot/swapSlots silently refuse to touch it, so
  *  neither drag nor the delete context menu is offered on it. */
-function DraggableCell({ slot, index, selected, onClick, onCellContextMenu, liveSrc }: CellProps) {
+function DraggableCell({ slot, index, selected, onClick, onCellContextMenu, liveSrc, accessibleName }: CellProps) {
   const { accent, content, empty } = useCellVisual(slot, liveSrc);
   const id = String(index);
   const drag = useDraggable({ id, disabled: empty || !!slot.auto });
@@ -191,6 +199,7 @@ function DraggableCell({ slot, index, selected, onClick, onCellContextMenu, live
       className={`${cellClass(empty, true, selected)} ${drop.isOver && !drag.isDragging ? styles.dropOver : ''}`}
       style={style}
       aria-pressed={selected}
+      aria-label={accessibleName}
       onClick={e => { e.stopPropagation(); onClick(); }}
       onContextMenu={e => { e.stopPropagation(); if (!slot.auto) onCellContextMenu?.(e, index, empty); }}
     >
@@ -214,6 +223,7 @@ export interface DeckGridBackCell {
 }
 
 export interface DeckGridProps {
+  monitorKey?: (index: number) => MonitorKey;
   slots: DeckSlot[];
   cols: number;
   rows: number;
@@ -264,7 +274,7 @@ export interface DeckGridProps {
 }
 
 /** Pure icon grid for one folder level. The back affordance is overlaid by DeckWidget. */
-export function DeckGrid({ slots, cols, rows, selectable, dragEnabled, selectedIndex, onCell, backCell, square, onDeleteSlot, liveTiles, page, folderPath, keyAspect = 1, dense = false }: DeckGridProps) {
+export function DeckGrid({ slots, cols, rows, selectable, dragEnabled, selectedIndex, onCell, backCell, square, onDeleteSlot, liveTiles, page, folderPath, keyAspect = 1, dense = false, monitorKey }: DeckGridProps) {
   const { t } = useTranslation();
   const [ctxMenu, setCtxMenu] = useState<{ index: number; x: number; y: number } | null>(null);
   const Cell = dragEnabled ? DraggableCell : StaticCell;
@@ -319,6 +329,8 @@ export function DeckGrid({ slots, cols, rows, selectable, dragEnabled, selectedI
           // off-black (JPEG/BMP encoding drops the alpha), so preview it that way.
           slot={square && slot.color === 'transparent' ? { ...slot, color: '#000000' } : slot}
           index={i}
+          accessibleName={slot.action?.type === 'monitorsOff' ? slot.label || t('panel.settings.deck.action.monitorsOff') : undefined}
+          monitorKey={slot.action?.type === 'monitorsOff' ? monitorKey?.(i) : undefined}
           selectable={selectable}
           selected={selectable && i === selectedIndex}
           onClick={() => onCell(i)}

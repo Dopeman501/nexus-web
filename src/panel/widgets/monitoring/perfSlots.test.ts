@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+
 import {
   DEFAULT_MICRO_ALIGN,
   MICRO_ALIGN_KEYS,
@@ -35,6 +36,15 @@ import {
   SHORT_CELL_DESIGN_KEYS,
 } from './perfSlots';
 import { FRAME_FILLING_DESIGNS, GAUGE_DESIGN_KEYS } from './gauges';
+
+it('projects one text metric without changing the larger layout', () => {
+  const config = { slotCount: 4, slotHero: true, slot1_sensor: 'GPU' };
+  const layout = resolvedSlotLayout('1x1', config);
+  expect(layout).toEqual({ count: 1, hero: false });
+  expect(slotLayoutOptionsForSize('1x1')).toEqual([layout]);
+  expect(designKeysForSlot('1x1', layout, 0)).toEqual(['text']);
+  expect(resolvedSlotLayout('4x4', config).count).toBe(4);
+});
 
 describe('perfSlots', () => {
   describe('Micro simple design', () => {

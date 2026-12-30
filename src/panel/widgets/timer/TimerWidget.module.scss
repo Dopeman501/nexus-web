@@ -94,6 +94,52 @@
   --icon-label-button-text: var(--text);
 }
 
+.singleCell {
+  container-type: size;
+  padding: 5%;
+  gap: 4%;
+  .countdown { font-size: 24cqmin; }
+  .controls {
+    justify-content: center;
+    width: 100%;
+    gap: 2cqmin;
+    button {
+      --icon-label-button-height: 34cqmin;
+      --icon-label-button-min-width: 30cqmin;
+      --icon-label-button-padding-x: 0;
+      --icon-label-button-padding-y: 0;
+      --icon-label-icon-size: 18cqmin;
+    }
+  }
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: 2cqmin;
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    height: 46cqmin;
+    color: inherit;
+    background: var(--panel-control-translucent);
+    border: 0;
+    border-radius: 6cqmin;
+    font: inherit;
+    font-size: 17cqmin;
+    font-weight: var(--weight-display);
+    span { font-size: 12cqmin; }
+    &[aria-pressed='true'] {
+      background: var(--panel-accent);
+      color: var(--panel-accent-text, var(--accent-text));
+    }
+  }
+}
+
 // Complete state - glow pulse
 .container[data-complete='true'] {
   animation: completePulse 1.2s ease-in-out infinite alternate;

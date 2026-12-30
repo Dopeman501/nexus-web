@@ -53,6 +53,25 @@
   button { border: 0; border-radius: 7px; padding: 5px 10px; background: var(--panel-control-translucent); color: var(--panel-accent); cursor: pointer; }
 }
 
+.tile[data-compact='true'] {
+  container-type: size;
+  padding: 5%;
+  gap: 2%;
+  .master {
+    min-height: 0;
+    flex: 1;
+    width: 100%;
+    padding: 0;
+    border-radius: 12cqmin;
+    svg { width: 38cqmin; height: 38cqmin; }
+  }
+  .footer { gap: 2cqmin; min-height: 0; height: 32cqmin; }
+  .status, .error { font-size: 12cqmin; overflow-wrap: anywhere; line-height: 1.1; }
+  .expand { height: 100%; width: 32cqmin; padding: 0; flex-shrink: 0; }
+  .error span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .error button { padding: 3cqmin; }
+}
+
 .immersive {
   display: flex;
   flex-direction: column;

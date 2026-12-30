@@ -8,6 +8,7 @@ export const timerApp: AppManifest = {
     type: 'timer',
     i18nKey: 'panel.widget.timer',
     icon: Hourglass,
+    y70Compact: true,
     sizes: ['2x2', '4x2'],
     defaultSize: '2x2',
     supportsImmersive: { portrait: false, landscape: false },
